@@ -5,9 +5,11 @@ import { flushSync } from "react-dom";
 import JSZip from "jszip";
 import {
   Archive,
+  ArrowUp,
   Clock,
   ClipboardPaste,
   Copy,
+  FlaskConical,
   Download,
   FileVideo,
   Flag,
@@ -199,6 +201,8 @@ export default function DownApp() {
   const [splash, setSplash] = useState(true);
   const [scrolled, setScrolled] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [activeHref, setActiveHref] = useState("#unduh");
+  const [betaNoticeOpen, setBetaNoticeOpen] = useState(true);
   const [isDark, setIsDark] = useState(true);
   const [apiOk, setApiOk] = useState<boolean | null>(null);
 
@@ -224,6 +228,7 @@ export default function DownApp() {
   const themeBusy = useRef(false);
   const lastResolveAt = useRef(0);
   const inputRef = useRef<HTMLInputElement>(null);
+  const menuBtnRef = useRef<HTMLButtonElement>(null);
 
   /* splash + status API + service worker (setelah mount agar tidak hydration mismatch) */
   useEffect(() => {
@@ -243,6 +248,40 @@ export default function DownApp() {
       window.removeEventListener("scroll", onScroll);
     };
   }, []);
+
+  /* scroll-spy section aktif */
+  useEffect(() => {
+    const ids = NAV.filter((n) => n.href.startsWith("#")).map((n) => n.href.slice(1));
+    const els = ids
+      .map((id) => document.getElementById(id))
+      .filter((el): el is HTMLElement => Boolean(el));
+    if (els.length === 0) return;
+    const io = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) {
+            setActiveHref(`#${entry.target.id}`);
+          }
+        }
+      },
+      { rootMargin: "-25% 0px -60% 0px", threshold: 0 },
+    );
+    for (const el of els) io.observe(el);
+    return () => io.disconnect();
+  }, []);
+
+  /* tutup drawer mobile dengan Escape + kembalikan fokus ke tombol menu */
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setMenuOpen(false);
+        menuBtnRef.current?.focus();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [menuOpen]);
 
   /* riwayat: dibaca setelah mount (perbaikan hydration v1.2.0) */
   useEffect(() => {
@@ -740,7 +779,7 @@ export default function DownApp() {
             </span>
             <span className="min-w-0 leading-tight">
               <span className="block font-bold tracking-tight">KiraaDown</span>
-              <span className="hidden items-center gap-1.5 font-mono text-[11px] opacity-70 sm:flex">
+              <span className="hidden items-center gap-1.5 whitespace-nowrap font-mono text-[11px] opacity-70 sm:flex">
                 <span
                   className={`inline-block h-1.5 w-1.5 animate-pulse rounded-full ${
                     apiOk === null
@@ -757,51 +796,51 @@ export default function DownApp() {
 
           <nav
             aria-label="Navigasi utama"
-            className="hidden items-center gap-1 rounded-full border border-black/10 bg-white/60 p-1 text-sm dark:border-white/15 dark:bg-white/5 md:flex"
+            className="hidden items-center gap-1 rounded-full border border-black/10 bg-white/60 p-1 text-sm dark:border-white/15 dark:bg-white/5 lg:flex"
           >
-            {NAV.map((n) =>
-              n.href.startsWith("#") ? (
+            {NAV.map((n) => {
+              const active = activeHref === n.href;
+              return (
                 <a
                   key={n.href}
                   href={n.href}
-                  className="rounded-full px-3.5 py-1.5 font-medium opacity-75 transition hover:bg-black/5 hover:opacity-100 dark:hover:bg-white/10"
+                  aria-current={active ? "location" : undefined}
+                  className={`whitespace-nowrap rounded-full px-3.5 py-1.5 font-medium transition ${
+                    active
+                      ? "bg-black/10 opacity-100 dark:bg-white/15"
+                      : "opacity-75 hover:bg-black/5 hover:opacity-100 dark:hover:bg-white/10"
+                  }`}
                 >
                   {n.label}
                 </a>
-              ) : (
-                <a
-                  key={n.href}
-                  href={n.href}
-                  className="rounded-full px-3.5 py-1.5 font-medium opacity-75 transition hover:bg-black/5 hover:opacity-100 dark:hover:bg-white/10"
-                >
-                  {n.label}
-                </a>
-              ),
-            )}
+              );
+            })}
             <button
               type="button"
               onClick={focusForm}
-              className="btn-pill ml-1 inline-flex items-center gap-1.5 bg-lime-500 px-4 py-1.5 font-bold text-lime-950 transition hover:bg-lime-400"
+              className="btn-pill ml-1 inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap bg-lime-500 px-4 py-1.5 font-bold text-lime-950 transition hover:bg-lime-400"
             >
               <Download size={15} aria-hidden /> Mulai
             </button>
             {themeButton("ml-1 w-9 h-9")}
           </nav>
 
-          <div className="flex items-center gap-2 md:hidden">
+          <div className="flex shrink-0 items-center gap-2 lg:hidden">
             {themeButton()}
             <button
               type="button"
               onClick={focusForm}
-              className="btn-pill inline-flex items-center gap-1.5 bg-lime-500 px-3.5 py-2 text-sm font-bold text-lime-950 transition hover:bg-lime-400"
+              className="btn-pill inline-flex items-center gap-1.5 whitespace-nowrap bg-lime-500 px-3.5 py-2 text-sm font-bold text-lime-950 transition hover:bg-lime-400"
             >
               <Download size={14} aria-hidden /> Mulai
             </button>
-            
+
             <button
+              ref={menuBtnRef}
               type="button"
               aria-label={menuOpen ? "Tutup menu" : "Buka menu"}
               aria-expanded={menuOpen}
+              aria-controls="mobile-nav-drawer"
               onClick={() => setMenuOpen((v) => !v)}
               className="grid h-10 w-10 place-items-center rounded-full border border-black/15 transition hover:bg-black/5 dark:border-white/20 dark:hover:bg-white/10"
             >
@@ -825,52 +864,88 @@ export default function DownApp() {
 
         {/* Panel menu mobile */}
         {menuOpen && (
-          <nav
-            aria-label="Menu mobile"
-            className="border-t border-black/10 px-4 pb-4 pt-2 dark:border-white/10 md:hidden"
-          >
-            <ul className="space-y-1">
-              {NAV.map((n, i) => (
-                <li
-                  key={n.href}
-                  className="menu-item-in"
-                  style={{ animationDelay: `${i * 45}ms` }}
-                >
-                  <a
-                    href={n.href}
-                    onClick={() => setMenuOpen(false)}
-                    className="block rounded-xl px-3 py-2.5 font-medium transition hover:bg-black/5 dark:hover:bg-white/10"
-                  >
-                    {n.label}
-                  </a>
-                </li>
-              ))}
-              <li className="menu-item-in px-3 pt-2" style={{ animationDelay: "280ms" }}>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMenuOpen(false);
-                    focusForm();
-                  }}
-                  className="btn-pill inline-flex items-center gap-1.5 bg-lime-500 px-4 py-2 font-bold text-lime-950 hover:bg-lime-400"
-                >
-                  <Download size={15} aria-hidden /> Mulai
-                </button>
-              </li>
-            </ul>
-          </nav>
+          <>
+            <div
+              aria-hidden
+              onClick={() => setMenuOpen(false)}
+              className="fixed inset-0 top-16 z-40 bg-black/25 backdrop-blur-[2px] lg:hidden"
+            />
+            <nav
+              id="mobile-nav-drawer"
+              aria-label="Menu mobile"
+              className="relative z-50 border-t border-black/10 bg-[#f2f0e8]/95 px-4 pb-4 pt-2 backdrop-blur-md dark:border-white/10 dark:bg-[#0d0f0c]/95 lg:hidden"
+            >
+              <ul className="space-y-1">
+                {NAV.map((n, i) => {
+                  const active = activeHref === n.href;
+                  return (
+                    <li
+                      key={n.href}
+                      className="menu-item-in"
+                      style={{ animationDelay: `${i * 40}ms` }}
+                    >
+                      <a
+                        href={n.href}
+                        aria-current={active ? "location" : undefined}
+                        onClick={() => setMenuOpen(false)}
+                        className={`flex items-center justify-between rounded-xl px-3 py-2.5 text-sm transition ${
+                          active
+                            ? "bg-lime-500/15 font-semibold text-lime-800 dark:bg-lime-400/15 dark:text-lime-300"
+                            : "font-medium hover:bg-black/5 dark:hover:bg-white/10"
+                        }`}
+                      >
+                        <span>{n.label}</span>
+                        {active && <span className="h-1.5 w-1.5 rounded-full bg-lime-500" aria-hidden />}
+                      </a>
+                    </li>
+                  );
+                })}
+              </ul>
+            </nav>
+          </>
         )}
       </header>
 
       <main className="mx-auto w-full max-w-6xl px-4">
+        {betaNoticeOpen && (
+          <div
+            role="note"
+            aria-label="Informasi versi beta"
+            className="mt-5 flex w-fit max-w-full items-center gap-3 rounded-2xl border border-black/10 bg-white p-3.5 shadow-sm sm:px-4 dark:border-white/10 dark:bg-[#141714]"
+          >
+            <span
+              aria-hidden
+              className="grid h-9 w-9 shrink-0 place-items-center rounded-[11px] bg-lime-500 text-lime-950"
+            >
+              <FlaskConical size={18} strokeWidth={2.2} />
+            </span>
+            <p className="min-w-0 text-xs leading-[18px] text-neutral-600 dark:text-neutral-400">
+              <strong className="text-[13px] font-bold text-neutral-900 dark:text-neutral-100">
+                Masih dalam pengembangan
+              </strong>{" "}
+              <span className="font-mono text-[10px] font-bold uppercase tracking-[0.12em] text-lime-800 dark:text-lime-400">
+                Beta
+              </span>
+              <span className="mt-0.5 block">
+                Mohon maaf jika tampilan atau fitur sewaktu-waktu berubah.
+              </span>
+            </p>
+            <button
+              type="button"
+              onClick={() => setBetaNoticeOpen(false)}
+              aria-label="Tutup notifikasi beta"
+              className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-neutral-500 transition hover:bg-black/5 hover:text-neutral-900 dark:text-neutral-400 dark:hover:bg-white/10 dark:hover:text-neutral-100"
+            >
+              <X size={16} aria-hidden />
+            </button>
+          </div>
+        )}
+
         {/* Hero / Unduh */}
         <section id="unduh" className="scroll-mt-24 pb-8 pt-[41px] md:pt-[57px]">
           <div className="grid items-start gap-10 lg:grid-cols-[1.355fr_minmax(0,1fr)] lg:gap-8">
             <div>
-              <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-lime-700 dark:text-lime-400">
-                Downloader TikTok gratis
-              </p>
-              <h1 className="mt-3 text-4xl font-bold leading-[1.02] tracking-[-1.8px] md:text-[60px] md:leading-[61px] md:tracking-[-3px]">
+              <h1 className="text-4xl font-bold leading-[1.02] tracking-[-1.8px] md:text-[60px] md:leading-[61px] md:tracking-[-3px]">
                 Tempel link, <em className="font-semibold">pratinjau,</em> unduh.
               </h1>
               <p className="mt-4 max-w-[552px] text-base leading-[26px] text-[#101210]/70 dark:text-[#eef2e4]/75">
@@ -879,10 +954,10 @@ export default function DownApp() {
               </p>
 
               <form onSubmit={onSubmit} className="mt-6">
-                <label htmlFor="tiktok-url" className="text-sm font-semibold leading-5">
+                <label htmlFor="tiktok-url" className="sr-only">
                   Link TikTok
                 </label>
-                <div className="mt-1 flex flex-col gap-2 sm:flex-row sm:items-center">
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
                   <div className="relative min-w-0 flex-1">
                     <Link2 size={16} aria-hidden className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-neutral-400" />
                     <input
@@ -973,30 +1048,50 @@ export default function DownApp() {
                   </div>
                 </div>
               </aside>
-            ) : (<aside aria-label="Cara pakai" className="rounded-2xl border border-[#e2ded2] bg-white p-5 dark:border-[#262b24] dark:bg-[#141714]">
-              <h2 className="font-mono text-[11px] uppercase leading-[16.5px] tracking-[0.16em] opacity-50">
-                Cara pakai
-              </h2>
-              <ol className="mt-3 space-y-3">
-                {[
-                  "Salin link dari aplikasi TikTok lewat tombol Bagikan.",
-                  "Tempel di kolom kiri. Izin clipboard membuat ini otomatis.",
-                  "Tekan Ambil, cek pratinjau, pilih format unduhan.",
-                ].map((step, i) => (
-                  <li key={step} className="flex items-start gap-3 text-sm leading-5 opacity-80">
-                    <span className="mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full bg-lime-500/20 font-mono text-[11px] font-bold text-lime-800 dark:bg-lime-400/10 dark:text-lime-300">
-                      {i + 1}
-                    </span>
-                    <span>{step}</span>
-                  </li>
-                ))}
-              </ol>
-              <p className="mt-6 rounded-xl bg-black/[0.04] p-3 text-xs leading-[19.5px] opacity-80 dark:bg-white/[0.06]">
-                Live Photo TikTok pada dasarnya adalah pasangan foto plus klip video pendek.
-                KiraaDown menampilkan keduanya bila penyedia mengembalikannya, jadi tidak ada yang
-                hilang.
-              </p>
-            </aside>)}
+            ) : (
+              <aside aria-label="Cara pakai" className="min-w-0">
+                <p className="font-mono text-[11px] uppercase leading-4 tracking-[0.18em] text-neutral-500 dark:text-neutral-400">
+                  Cara pakai
+                </p>
+                <h2 className="mt-2 text-xl font-bold leading-6 tracking-tight">
+                  Tiga langkah, langsung beres.
+                </h2>
+                <ol className="relative mt-4 space-y-4">
+                  <span
+                    aria-hidden
+                    className="absolute bottom-3 left-[15px] top-3 w-px bg-black/10 dark:bg-white/10"
+                  />
+                  {[
+                    "Salin link dari aplikasi TikTok lewat tombol Bagikan.",
+                    "Tempel di kolom link. Izin clipboard membuat ini otomatis.",
+                    "Tekan Ambil, cek pratinjau, pilih format unduhan.",
+                  ].map((step, i) => (
+                    <li key={step} className="relative flex items-start gap-3.5">
+                      <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-lime-500 font-mono text-xs font-bold text-lime-950">
+                        {i + 1}
+                      </span>
+                      <span className="min-w-0 pt-1 text-sm leading-5 text-neutral-700 dark:text-neutral-300">
+                        {step}
+                      </span>
+                    </li>
+                  ))}
+                </ol>
+                <div className="mt-5 flex gap-2.5 rounded-xl border border-lime-600/25 bg-lime-500/10 p-3 dark:border-lime-400/25 dark:bg-lime-400/10">
+                  <Info
+                    size={16}
+                    className="mt-0.5 shrink-0 text-lime-700 dark:text-lime-400"
+                    aria-hidden
+                  />
+                  <p className="min-w-0 text-xs leading-[19px] text-lime-900/80 dark:text-lime-100/80">
+                    <strong className="font-semibold text-lime-950 dark:text-lime-50">
+                      Live Photo:
+                    </strong>{" "}
+                    foto plus klip gerak ditampilkan keduanya bila penyedia mengembalikannya,
+                    jadi tidak ada yang hilang.
+                  </p>
+                </div>
+              </aside>
+            )}
           </div>
 
           <div aria-live="polite">
@@ -1270,17 +1365,17 @@ export default function DownApp() {
         </section>
         <main className="mx-auto w-full max-w-6xl flex-1 px-4">
 
-        <div className="grid items-start gap-10 pb-[41px] pt-7 lg:grid-cols-[1.22fr_minmax(0,1fr)] lg:gap-8 lg:pb-0">
+        <div className="grid items-start gap-10 pb-[41px] pt-7 lg:grid-cols-[minmax(0,1.22fr)_minmax(0,1fr)] lg:gap-8 lg:pb-0">
         {/* Riwayat */}
-        <section id="riwayat" className="scroll-mt-24" aria-label="Riwayat perangkat">
-          <div className="flex items-center justify-between gap-3">
-            <h2 className="max-w-[180px] shrink-0 text-2xl font-bold leading-8 tracking-[-0.6px] lg:max-w-none">Riwayat perangkat</h2>
-            <div className="flex shrink-0 gap-2">
+        <section id="riwayat" className="min-w-0 scroll-mt-24" aria-label="Riwayat perangkat">
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5">
+            <h2 className="text-2xl font-bold leading-8 tracking-[-0.6px]">Riwayat perangkat</h2>
+            <div className="flex flex-wrap items-center gap-2">
               {history.length > 0 && (
                 <button
                   type="button"
                   onClick={clearHistory}
-                  className="btn-pill inline-flex h-[30px] items-center gap-1.5 border border-black/20 px-3.5 text-xs font-semibold leading-4 transition hover:bg-red-500/10 hover:text-red-600 dark:border-white/20 dark:hover:text-red-400"
+                  className="btn-pill inline-flex h-[30px] items-center gap-1.5 border border-black/20 px-3 text-xs font-semibold leading-4 transition hover:bg-red-500/10 hover:text-red-600 dark:border-white/20 dark:hover:text-red-400"
                 >
                   <Trash2 size={13} aria-hidden /> Hapus semua
                 </button>
@@ -1289,11 +1384,11 @@ export default function DownApp() {
                 type="button"
                 onClick={exportHistory}
                 disabled={history.length === 0}
-                className="btn-pill inline-flex h-[30px] items-center gap-1.5 border border-black/20 px-3.5 text-xs font-semibold leading-4 transition hover:bg-black/5 disabled:opacity-50 dark:border-white/20 dark:hover:bg-white/10"
+                className="btn-pill inline-flex h-[30px] items-center gap-1.5 border border-black/20 px-3 text-xs font-semibold leading-4 transition hover:bg-black/5 disabled:cursor-not-allowed disabled:opacity-45 dark:border-white/20 dark:hover:bg-white/10"
               >
                 <Download size={13} aria-hidden /> Ekspor
               </button>
-              <label className="btn-pill inline-flex h-[30px] cursor-pointer items-center gap-1.5 border border-black/20 px-3.5 text-xs font-semibold leading-4 transition hover:bg-black/5 dark:border-white/20 dark:hover:bg-white/10">
+              <label className="btn-pill inline-flex h-[30px] cursor-pointer items-center gap-1.5 border border-black/20 px-3 text-xs font-semibold leading-4 transition hover:bg-black/5 dark:border-white/20 dark:hover:bg-white/10">
                 <Upload size={13} aria-hidden /> Impor
                 <input
                   type="file"
@@ -1312,86 +1407,127 @@ export default function DownApp() {
           </p>
 
           {history.length > 0 && (
-            <>
-          <div className="relative mt-5 max-w-xl">
-            <Search
-              size={16}
-              aria-hidden
-              className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-neutral-400"
-            />
-            <label htmlFor="history-search" className="sr-only">
-              Cari riwayat
-            </label>
-            <input
-              id="history-search"
-              type="search"
-              placeholder="Cari judul, kreator, username, atau link…"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              className="w-full rounded-2xl border border-black/15 bg-white/70 py-3 pl-10 pr-4 outline-none transition placeholder:text-neutral-400 focus:border-lime-600 focus:ring-2 focus:ring-lime-500/40 dark:border-white/20 dark:bg-white/5 dark:focus:border-lime-400"
-            />
-          </div>
-          {history.length > 0 && (
-            <p className="mt-2 font-mono text-[11px] uppercase tracking-wider text-neutral-500 dark:text-neutral-400">
-              {filtered.length} dari {history.length} entri
-            </p>
-          )}
-            </>
+            <div className="mt-4 space-y-2">
+              <div className="relative w-full">
+                <Search
+                  size={16}
+                  aria-hidden
+                  className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-neutral-400"
+                />
+                <label htmlFor="history-search" className="sr-only">
+                  Cari riwayat
+                </label>
+                <input
+                  id="history-search"
+                  type="search"
+                  placeholder="Cari judul, kreator, username, atau link…"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  className="w-full rounded-xl border border-[#e2ded2] bg-white py-2.5 pl-10 pr-9 text-sm outline-none transition placeholder:text-neutral-400 focus:border-lime-600 focus:ring-2 focus:ring-lime-500/30 dark:border-[#262b24] dark:bg-[#141714] dark:focus:border-lime-400"
+                />
+                {query && (
+                  <button
+                    type="button"
+                    onClick={() => setQuery("")}
+                    aria-label="Hapus pencarian"
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-full p-1 text-neutral-400 transition hover:bg-black/5 hover:text-neutral-700 dark:hover:bg-white/10 dark:hover:text-neutral-200"
+                  >
+                    <X size={14} aria-hidden />
+                  </button>
+                )}
+              </div>
+              <p className="font-mono text-[11px] uppercase tracking-wider text-neutral-500 dark:text-neutral-400">
+                {filtered.length} dari {history.length} entri
+              </p>
+            </div>
           )}
 
           {filtered.length === 0 ? (
-            <p className="mt-4 rounded-2xl border border-[#e2ded2] bg-white p-6 text-sm leading-5 opacity-70 dark:border-[#262b24] dark:bg-[#141714]">
-              {history.length === 0
-                ? "Belum ada riwayat. Setiap unduhan sukses tercatat di sini dan bisa dibuka ulang dengan satu klik."
-                : "Tidak ada riwayat yang cocok dengan pencarian kamu."}
-            </p>
+            <div className="mt-4 flex items-start gap-3 rounded-2xl border border-dashed border-[#d8d3c4] bg-white/60 p-5 text-sm leading-5 text-neutral-600 dark:border-[#262b24] dark:bg-[#141714]/60 dark:text-neutral-400">
+              <Clock size={18} className="mt-0.5 shrink-0 opacity-60" aria-hidden />
+              <p>
+                {history.length === 0
+                  ? "Belum ada riwayat. Setiap unduhan sukses tercatat di sini dan bisa dibuka ulang dengan satu klik."
+                  : "Tidak ada riwayat yang cocok dengan pencarian kamu."}
+              </p>
+            </div>
           ) : (
-            <ul className="mt-4 space-y-2">
-{filtered.map((e) => (
+            <ul className="mt-3 space-y-2.5">
+              {filtered.map((e) => (
                 <li
                   key={e.url}
-                  className="preview-row flex min-w-0 items-center gap-3 rounded-xl border border-[#e2ded2] bg-white px-3 py-2 dark:border-[#262b24] dark:bg-[#141714]"
+                  className={`preview-row flex min-w-0 flex-col gap-2.5 overflow-hidden rounded-xl border bg-white p-3 transition sm:flex-row sm:items-center sm:gap-3 dark:bg-[#141714] ${
+                    e.pinned
+                      ? "border-lime-600/35 dark:border-lime-400/25"
+                      : "border-[#e2ded2] dark:border-[#262b24]"
+                  }`}
                 >
-                  {e.cover ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={e.cover} alt="" className="h-10 w-10 shrink-0 rounded-lg object-cover" />
-                  ) : (
-                    <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-black/5 dark:bg-white/5">
-                      <Music2 size={16} className="opacity-40" aria-hidden />
-                    </span>
-                  )}
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-semibold leading-5">{e.title || "Tanpa judul"}</p>
-                    <p className="truncate text-[11px] leading-4 opacity-60">
-                      {e.author} · {fmtDateTime(e.savedAt)}
-                      {e.pinned ? " · Disematkan" : ""}
-                    </p>
+                  <div className="flex min-w-0 flex-1 items-center gap-3">
+                    {e.cover ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={e.cover} alt="" className="h-11 w-11 shrink-0 rounded-lg object-cover" />
+                    ) : (
+                      <span className="grid h-11 w-11 shrink-0 place-items-center rounded-lg bg-black/5 dark:bg-white/5">
+                        {e.type === "images" ? (
+                          <ImageIcon size={17} className="opacity-45" aria-hidden />
+                        ) : (
+                          <Film size={17} className="opacity-45" aria-hidden />
+                        )}
+                      </span>
+                    )}
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-semibold leading-5">{e.title || "Tanpa judul"}</p>
+                      <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] leading-4 text-neutral-500 dark:text-neutral-400">
+                        <span className="max-w-full truncate">{e.author}</span>
+                        <span aria-hidden>·</span>
+                        <span className="shrink-0">{fmtDateTime(e.savedAt)}</span>
+                        {e.pinned && (
+                          <span className="inline-flex items-center rounded-full bg-lime-500/15 px-1.5 py-px text-[10px] font-semibold text-lime-700 dark:bg-lime-400/15 dark:text-lime-400">
+                            Disematkan
+                          </span>
+                        )}
+                      </div>
+                    </div>
                   </div>
-                  <div className="flex shrink-0 items-center gap-1">
-                    <button
-                      type="button"
-                      onClick={() => togglePin(e)}
-                      aria-pressed={e.pinned}
-                      aria-label={e.pinned ? "Lepas pin" : "Sematkan di atas"}
-                      title={e.pinned ? "Lepas pin" : "Sematkan di atas"}
-                      className="grid h-8 w-8 place-items-center rounded-full transition hover:bg-black/5 dark:hover:bg-white/10"
-                    >
-                      <Pin
-                        size={15}
-                        aria-hidden
-                        fill={e.pinned ? "currentColor" : "none"}
-                        className={e.pinned ? "text-lime-600 dark:text-lime-400" : "opacity-70"}
-                      />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => void lightningEntry(e)}
-                      title="Unduh langsung dari cache sesi (tanpa resolve ulang)"
-                      aria-label="Unduh langsung"
-                      className="grid h-8 w-8 place-items-center rounded-full transition hover:bg-black/5 dark:hover:bg-white/10"
-                    >
-                      <Zap size={15} aria-hidden className="opacity-80" />
-                    </button>
+                  <div className="flex shrink-0 items-center justify-between gap-1.5 border-t border-black/5 pt-2 sm:justify-end sm:border-0 sm:pt-0 dark:border-white/5">
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => togglePin(e)}
+                        aria-pressed={e.pinned}
+                        aria-label={e.pinned ? "Lepas pin" : "Sematkan di atas"}
+                        title={e.pinned ? "Lepas pin" : "Sematkan di atas"}
+                        className={`grid h-8 w-8 place-items-center rounded-full border transition ${
+                          e.pinned
+                            ? "border-lime-600/30 bg-lime-500/10 text-lime-700 dark:border-lime-400/30 dark:bg-lime-400/10 dark:text-lime-400"
+                            : "border-transparent text-neutral-500 hover:bg-black/5 dark:text-neutral-400 dark:hover:bg-white/10"
+                        }`}
+                      >
+                        <Pin
+                          size={14}
+                          aria-hidden
+                          fill={e.pinned ? "currentColor" : "none"}
+                        />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void lightningEntry(e)}
+                        title="Unduh langsung dari cache sesi (tanpa resolve ulang)"
+                        aria-label="Unduh langsung"
+                        className="grid h-8 w-8 place-items-center rounded-full text-neutral-600 transition hover:bg-black/5 dark:text-neutral-300 dark:hover:bg-white/10"
+                      >
+                        <Zap size={14} aria-hidden />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => removeEntry(e)}
+                        aria-label={`Hapus ${e.title}`}
+                        title="Hapus dari riwayat"
+                        className="grid h-8 w-8 place-items-center rounded-full text-red-500/80 transition hover:bg-red-500/10 dark:text-red-400/80"
+                      >
+                        <Trash2 size={14} aria-hidden />
+                      </button>
+                    </div>
                     <button
                       type="button"
                       onClick={() => void openEntry(e)}
@@ -1399,19 +1535,10 @@ export default function DownApp() {
                     >
                       Buka
                     </button>
-                    <button
-                      type="button"
-                      onClick={() => removeEntry(e)}
-                      aria-label={`Hapus ${e.title}`}
-                      title="Hapus dari riwayat"
-                      className="grid h-8 w-8 place-items-center rounded-full text-red-500/80 transition hover:bg-red-500/10 dark:text-red-400/80"
-                    >
-                      <Trash2 size={15} aria-hidden />
-                    </button>
                   </div>
                 </li>
               ))}
-                        </ul>
+            </ul>
           )}
         </section>
 
@@ -1471,37 +1598,149 @@ export default function DownApp() {
 
         {/* FAQ */}
         <section id="faq" className="scroll-mt-24 pb-10" aria-label="Pertanyaan umum">
-          <h2 className="text-2xl font-bold leading-8 tracking-[-0.6px]">Pertanyaan umum</h2>
-          <div className="mt-5 border-t border-black/10 dark:border-white/10">
-            {FAQS.map((f, i) => {
-              const open = openFaq === i;
-              return (
-                <div key={f.q} className="border-b border-black/10 dark:border-white/10">
-                  <h3>
-                    <button
-                      type="button"
-                      aria-expanded={open}
-                      onClick={() => setOpenFaq(open ? null : i)}
-                      className="flex w-full items-center justify-between gap-3 py-[18px] text-left text-[15px] font-medium transition hover:opacity-75"
+          <div className="grid items-start gap-6 lg:grid-cols-[0.82fr_minmax(0,1fr)] lg:gap-10">
+            <div className="min-w-0">
+              <h2 className="text-2xl font-bold leading-8 tracking-[-0.6px]">Pertanyaan umum</h2>
+              <p className="mt-2 max-w-sm text-sm leading-[22px] text-neutral-600 dark:text-neutral-400">
+                Jawaban singkat soal biaya, privasi file, dan kualitas unduhan.
+              </p>
+            </div>
+            <ul className="min-w-0 space-y-2.5">
+              {FAQS.map((f, i) => {
+                const open = openFaq === i;
+                return (
+                  <li
+                    key={f.q}
+                    className={`rounded-2xl border bg-white transition-colors dark:bg-[#141714] ${
+                      open
+                        ? "border-lime-600/35 dark:border-lime-400/25"
+                        : "border-[#e2ded2] dark:border-[#262b24]"
+                    }`}
+                  >
+                    <h3>
+                      <button
+                        type="button"
+                        id={`faq-q-${i}`}
+                        aria-expanded={open}
+                        aria-controls={`faq-a-${i}`}
+                        onClick={() => setOpenFaq(open ? null : i)}
+                        className="flex w-full items-center justify-between gap-3 rounded-2xl px-4 py-3.5 text-left text-[15px] font-semibold leading-5 outline-none transition hover:bg-black/[0.03] focus-visible:ring-2 focus-visible:ring-lime-500/50 dark:hover:bg-white/[0.04] sm:px-5 sm:py-4"
+                      >
+                        <span className="min-w-0">{f.q}</span>
+                        <span
+                          aria-hidden
+                          className={`grid h-8 w-8 shrink-0 place-items-center rounded-full border transition-transform duration-300 ${
+                            open
+                              ? "rotate-45 border-lime-600/30 bg-lime-500/10 text-lime-700 dark:border-lime-400/30 dark:bg-lime-400/10 dark:text-lime-300"
+                              : "border-black/10 text-neutral-500 dark:border-white/15 dark:text-neutral-400"
+                          }`}
+                        >
+                          <Plus size={16} />
+                        </span>
+                      </button>
+                    </h3>
+                    <div
+                      id={`faq-a-${i}`}
+                      role="region"
+                      aria-labelledby={`faq-q-${i}`}
+                      aria-hidden={!open}
+                      {...(!open ? { inert: true } : {})}
+                      className={`grid transition-[grid-template-rows] duration-300 ease-out ${
+                        open ? "grid-rows-[1fr]" : "grid-rows-[0fr]"
+                      }`}
                     >
-                      {f.q}
-                      <Plus size={17} aria-hidden className={`shrink-0 transition-transform duration-300 ${open ? "rotate-45" : ""}`} />
-                    </button>
-                  </h3>
-                  {open && (
-                    <p className="max-w-3xl pb-5 text-sm leading-[22px] opacity-80">{f.a}</p>
-                  )}
-                </div>
-              );
-            })}
+                      <div className="min-h-0 overflow-hidden">
+                        <p className="px-4 pb-4 pt-0.5 text-sm leading-[22px] text-neutral-600 sm:px-5 sm:pb-5 dark:text-neutral-400">
+                          {f.a}
+                        </p>
+                      </div>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
           </div>
         </section>
       </main>
 
       <footer className="border-t border-black/10 dark:border-white/10">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-4 py-6 font-mono text-[11px] text-neutral-500 dark:text-neutral-400">
-          <p>KiraaDown : Rp0 / $0 : Vercel Hobby : .vercel.app</p>
-          <p>Gunakan dengan bijak. Hormati kreator dan hak cipta.</p>
+        <div className="mx-auto max-w-6xl px-4">
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 py-5">
+            <div className="flex min-w-0 items-center gap-3">
+              <a href="#unduh" aria-label="KiraaDown ke atas" className="flex min-w-0 items-center gap-2.5">
+                <span className="grid h-9 w-9 shrink-0 -rotate-3 place-items-center rounded-[12px] bg-lime-500 font-mono text-lg font-bold text-lime-950">
+                  K
+                </span>
+                <span className="truncate font-bold tracking-tight">KiraaDown</span>
+              </a>
+              <span className="hidden h-4 w-px bg-black/15 sm:block dark:bg-white/15" aria-hidden />
+              <span className="inline-flex items-center gap-1.5 whitespace-nowrap font-mono text-[11px] text-neutral-500 dark:text-neutral-400">
+                <span
+                  className={`inline-block h-1.5 w-1.5 animate-pulse rounded-full ${
+                    apiOk === null
+                      ? "bg-neutral-400"
+                      : apiOk
+                        ? "bg-emerald-500"
+                        : "bg-red-500"
+                  }`}
+                />
+                {apiOk === null ? "Menghubungi server" : apiOk ? "Server aktif" : "Server bermasalah"}
+              </span>
+            </div>
+            <p className="text-xs leading-5 text-neutral-500 dark:text-neutral-400">
+              Gunakan dengan bijak. Hormati kreator dan hak cipta.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 border-t border-black/10 py-4 dark:border-white/10">
+            <nav aria-label="Navigasi footer" className="flex flex-wrap items-center gap-x-1 gap-y-1">
+              {NAV.map((n) => (
+                <a
+                  key={n.href + n.label}
+                  href={n.href}
+                  className="rounded-full px-2.5 py-1 text-xs font-medium text-neutral-600 transition hover:bg-black/5 hover:text-neutral-900 dark:text-neutral-400 dark:hover:bg-white/10 dark:hover:text-neutral-100"
+                >
+                  {n.label}
+                </a>
+              ))}
+            </nav>
+            <ul className="flex shrink-0 items-center gap-2">
+              {CONTACTS.map((c) => {
+                const Icon = c.icon;
+                return (
+                  <li key={c.href}>
+                    <a
+                      href={c.href}
+                      target="_blank"
+                      rel="noreferrer"
+                      aria-label={c.title}
+                      title={c.title}
+                      className="grid h-9 w-9 place-items-center rounded-full border border-black/10 bg-white text-neutral-600 transition hover:border-lime-600/40 hover:text-lime-700 dark:border-white/10 dark:bg-[#141714] dark:text-neutral-300 dark:hover:border-lime-400/40 dark:hover:text-lime-400"
+                    >
+                      <Icon size={16} aria-hidden />
+                    </a>
+                  </li>
+                );
+              })}
+              <li>
+                <button
+                  type="button"
+                  onClick={() =>
+                    window.scrollTo({
+                      top: 0,
+                      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
+                        ? "auto"
+                        : "smooth",
+                    })
+                  }
+                  aria-label="Kembali ke atas"
+                  title="Kembali ke atas"
+                  className="grid h-9 w-9 place-items-center rounded-full bg-lime-500 text-lime-950 transition hover:bg-lime-400"
+                >
+                  <ArrowUp size={16} aria-hidden />
+                </button>
+              </li>
+            </ul>
+          </div>
         </div>
       </footer>
     </div>

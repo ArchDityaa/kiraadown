@@ -1,5 +1,5 @@
-/* KiraaDown service worker — offline shell (v1.9.0) */
-const CACHE = "kiraadown-v1";
+/* KiraaDown service worker — offline shell (v1.9.2) */
+const CACHE = "kiraadown-v3";
 const SHELL = ["/", "/perkembangan", "/manifest.webmanifest"];
 
 self.addEventListener("install", (event) => {
