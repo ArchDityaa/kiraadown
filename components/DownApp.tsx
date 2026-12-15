@@ -1,0 +1,1440 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import JSZip from "jszip";
+import {
+  Archive,
+  Clock,
+  ClipboardPaste,
+  Copy,
+  Download,
+  FileVideo,
+  Flag,
+  Github,
+  Heart,
+  Image as ImageIcon,
+  Instagram,
+  Loader2,
+  MessageCircle,
+  MonitorPlay,
+  Music,
+  Music2,
+  Pin,
+  PinOff,
+  RotateCcw,
+  Search,
+  Share2,
+  Sparkles,
+  Sun,
+  Moon,
+  Trash2,
+  Upload,
+  Zap,
+  Menu,
+  Plus,
+  Link2,
+  X,
+  FolderOpen,
+} from "lucide-react";
+import type { ResolveData, HistoryEntry } from "@/lib/types";
+
+/* ---------------- konstanta (paritas perilaku) ---------------- */
+const HISTORY_KEY = "kiraadown-riwayat-v1";
+const THEME_KEY = "kiraadown-theme";
+const MAX_HISTORY = 30;
+const CLIENT_THROTTLE_MS = 1100;
+
+const NAV = [
+  { href: "#unduh", label: "Unduh" },
+  { href: "#riwayat", label: "Riwayat" },
+  { href: "#batas", label: "Batas gratis" },
+  { href: "#faq", label: "FAQ" },
+  { href: "#kontak", label: "Kontak" },
+  { href: "/perkembangan", label: "Update" },
+];
+
+const FORMATS = [
+  { title: "MP4 tanpa watermark", desc: "Bersih, siap repost dengan izin." },
+  { title: "MP4 watermark", desc: "Cadangan bila versi bersih gagal." },
+  { title: "MP4 HD", desc: "Resolusi tertinggi bila tersedia." },
+  { title: "Foto satuan", desc: "Tiap frame slideshow." },
+  { title: "ZIP semua foto", desc: "Dibuat di browser, hemat server." },
+  { title: "MP3 audio", desc: "Suara untuk nada dering atau edit." },
+];
+
+const LIMITS = [
+  { name: "TikWM API", desc: "1 req/detik, tanpa kunci, tanpa kartu kredit" },
+  { name: "Worker cadangan", desc: "Instance publik gratis, dipakai bila TikWM sibuk" },
+  { name: "TikTok oEmbed", desc: "Metadata dasar, nyaris tanpa limit" },
+  { name: "Rate limit app", desc: "12 resolve per menit per IP" },
+  { name: "Vercel Hobby", desc: "100 GB bandwidth, fungsi maks 60 dtk" },
+  { name: "Proxy file", desc: "Maks 120 MB per file, tanpa simpan permanen" },
+  { name: "Riwayat", desc: "30 entri di localStorage" },
+];
+
+const FAQS = [
+  {
+    q: "Apakah benar gratis total?",
+    a: "Ya. Hosting Vercel Hobby, framework Next.js, API TikWM gratis, oEmbed resmi, dan localStorage. Tidak ada database, storage, domain, atau API berbayar.",
+  },
+  {
+    q: "Apakah perlu API key atau kartu kredit?",
+    a: "Tidak. Semua provider yang dipakai tidak meminta kunci maupun kartu. Bila suatu saat TikWM meminta kunci, app tetap menampilkan metadata oEmbed.",
+  },
+  {
+    q: "Bagaimana dengan Live Photo?",
+    a: "Live Photo TikTok adalah foto plus klip gerak. Bila penyedia mengembalikan keduanya, KiraaDown menampilkan tombol unduh untuk tiap bagiannya.",
+  },
+  {
+    q: "Apakah file saya disimpan?",
+    a: "Tidak. Proxy hanya meneruskan byte dari CDN ke browser kamu lalu dilupakan. Riwayat hanya ada di browser kamu.",
+  },
+  {
+    q: "Apakah video dikompres atau diturunkan kualitasnya?",
+    a: "Tidak oleh KiraaDown. Proxy meneruskan byte persis dari CDN tanpa encode ulang, dan resolusi yang benar-benar terkirim ditampilkan di bawah pratinjau. Batasnya: varian tertinggi tetap ditentukan TikTok dan penyedia gratis, jadi HD berarti varian terbaik yang tersedia, bukan jaminan piksel identik dengan file asli kreator.",
+  },
+  {
+    q: "Bolehkah mengunduh konten orang lain?",
+    a: "Unduh untuk arsip pribadi atau konten milikmu sendiri. Hormati hak cipta dan ketentuan TikTok sebelum membagikan ulang.",
+  },
+];
+
+const CONTACTS = [
+  {
+    href: "https://github.com/kiraadityaa",
+    title: "GitHub @kiraadityaa",
+    desc: "Buka issue untuk bug atau usulan fitur.",
+    icon: Github,
+  },
+  {
+    href: "https://wa.me/6281553362795?text=Halo%20KiraaDown%2C%20saya%20menemukan%20bug%20di%20aplikasi.",
+    title: "WhatsApp +62 815-5336-2795",
+    desc: "Chat langsung untuk bug mendesak.",
+    icon: MessageCircle,
+  },
+  {
+    href: "https://instagram.com/aaaditz_",
+    title: "Instagram @aaaditz_",
+    desc: "DM terbuka untuk saran santai.",
+    icon: Instagram,
+  },
+  {
+    href: "https://www.tiktok.com/@kiraadityaa",
+    title: "TikTok @kiraadityaa",
+    desc: "Komentar atau pesan di akun kreator.",
+    icon: Music2,
+  },
+];
+
+/* ---------------- helper ---------------- */
+const compact = (n: number) =>
+  new Intl.NumberFormat("id-ID", { notation: "compact", maximumFractionDigits: 1 }).format(n);
+const fmtDate = (iso: string) => {
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime())
+    ? ""
+    : new Intl.DateTimeFormat("id-ID", { dateStyle: "medium" }).format(d);
+};
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+function extractUrl(raw: string): string {
+  const m = raw.match(/https?:\/\/[^\s]+/i);
+  return (m ? m[0] : raw).trim();
+}
+
+function cacheKey(url: string) {
+  return `kiraadown-cache:${url}`;
+}
+function cacheGet(url: string): ResolveData | null {
+  try {
+    const raw = sessionStorage.getItem(cacheKey(url));
+    return raw ? (JSON.parse(raw) as ResolveData) : null;
+  } catch {
+    return null;
+  }
+}
+function cacheSet(url: string, data: ResolveData) {
+  try {
+    sessionStorage.setItem(cacheKey(url), JSON.stringify(data));
+    sessionStorage.setItem(`kiraadown-cache-id:${data.id}`, url);
+  } catch {
+    /* sessionStorage penuh/dibatasi — abaikan */
+  }
+}
+
+function trimHistory(entries: HistoryEntry[]): HistoryEntry[] {
+  if (entries.length <= MAX_HISTORY) return entries;
+  const sorted = [...entries].sort(
+    (a, b) => Number(b.pinned) - Number(a.pinned) || +new Date(b.savedAt) - +new Date(a.savedAt),
+  );
+  return sorted.slice(0, MAX_HISTORY);
+}
+
+function proxyUrl(remote: string, filename?: string) {
+  const q = new URLSearchParams({ url: remote });
+  if (filename) q.set("filename", filename);
+  return `/api/proxy?${q.toString()}`;
+}
+
+/* ---------------- komponen utama ---------------- */
+export default function DownApp() {
+  const [splash, setSplash] = useState(true);
+  const [scrolled, setScrolled] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [isDark, setIsDark] = useState(true);
+  const [apiOk, setApiOk] = useState<boolean | null>(null);
+
+  const [url, setUrl] = useState("");
+  const [hd, setHd] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [warning, setWarning] = useState("");
+  const [result, setResult] = useState<ResolveData | null>(null);
+  const [resultUrl, setResultUrl] = useState("");
+  const [videoRes, setVideoRes] = useState("");
+  const [previewIdx, setPreviewIdx] = useState(0);
+  const [busy, setBusy] = useState("");
+
+  const [history, setHistory] = useState<HistoryEntry[]>([]);
+  const [histLoaded, setHistLoaded] = useState(false);
+  const [query, setQuery] = useState("");
+  const [openFaq, setOpenFaq] = useState<number | null>(null);
+  const lastResolveAt = useRef(0);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  /* splash + status API + service worker (setelah mount agar tidak hydration mismatch) */
+  useEffect(() => {
+    const t = setTimeout(() => setSplash(false), 1100);
+    setIsDark(document.documentElement.classList.contains("dark"));
+    fetch("/api/health")
+      .then((r) => r.json())
+      .then((j) => setApiOk(Boolean(j.ok)))
+      .catch(() => setApiOk(false));
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("/sw.js").catch(() => undefined);
+    }
+    const onScroll = () => setScrolled(window.scrollY > 8);
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      clearTimeout(t);
+      window.removeEventListener("scroll", onScroll);
+    };
+  }, []);
+
+  /* riwayat: dibaca setelah mount (perbaikan hydration v1.2.0) */
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(HISTORY_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) setHistory(parsed as HistoryEntry[]);
+      }
+    } catch {
+      /* abaikan data rusak */
+    }
+    setHistLoaded(true);
+  }, []);
+  useEffect(() => {
+    if (!histLoaded) return;
+    try {
+      localStorage.setItem(HISTORY_KEY, JSON.stringify(history));
+    } catch {
+      /* abaikan */
+    }
+  }, [history, histLoaded]);
+
+  /* paste otomatis dari clipboard bila izin diberikan */
+  const tryClipboard = useCallback(async (announce: boolean) => {
+    try {
+      const text = await navigator.clipboard.readText();
+      if (text && /tiktok\.com/i.test(text)) {
+        setUrl(extractUrl(text));
+        if (announce) setNotice("Link dari clipboard ditempel otomatis.");
+      } else if (announce) {
+        setNotice("Clipboard tidak berisi link TikTok. Tempel manual dengan Ctrl+V.");
+      }
+    } catch {
+      if (announce) {
+        setNotice("Izin clipboard ditolak browser. Tempel manual dengan Ctrl+V.");
+        inputRef.current?.focus();
+      }
+    }
+  }, []);
+  useEffect(() => {
+    tryClipboard(false);
+    // hanya sekali saat mount
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const toggleTheme = () => {
+    const next = !isDark;
+    setIsDark(next);
+    document.documentElement.classList.toggle("dark", next);
+    try {
+      localStorage.setItem(THEME_KEY, next ? "dark" : "light");
+      window.dispatchEvent(new Event("kiraadown-theme-change"));
+    } catch {
+      /* abaikan */
+    }
+  };
+
+  const focusForm = () => {
+    document.getElementById("unduh")?.scrollIntoView({ behavior: "smooth" });
+    setTimeout(() => inputRef.current?.focus(), 350);
+  };
+
+  const addHistory = useCallback((data: ResolveData, sourceUrl: string) => {
+    const entry: HistoryEntry = {
+      id: data.id,
+      url: sourceUrl,
+      title: data.title,
+      author: data.author,
+      username: data.username,
+      avatar: data.avatar,
+      cover: data.cover,
+      type: data.type,
+      pinned: false,
+      savedAt: new Date().toISOString(),
+    };
+    setHistory((prev) => {
+      const existing = prev.find((e) => e.url === sourceUrl);
+      const merged = existing
+        ? prev.map((e) => (e.url === sourceUrl ? { ...e, ...entry, pinned: e.pinned } : e))
+        : [entry, ...prev];
+      return trimHistory(merged);
+    });
+  }, []);
+
+  const doResolve = useCallback(
+    async (rawUrl: string, hdFlag: boolean): Promise<ResolveData | null> => {
+      const clean = extractUrl(rawUrl);
+      if (!clean) {
+        setError("URL tidak valid. Gunakan link TikTok (tiktok.com, vm.tiktok.com, vt.tiktok.com).");
+        return null;
+      }
+      const wait = CLIENT_THROTTLE_MS - (Date.now() - lastResolveAt.current);
+      if (wait > 0 && lastResolveAt.current > 0) await sleep(wait);
+      lastResolveAt.current = Date.now();
+      setLoading(true);
+      setError("");
+      setNotice("");
+      setWarning("");
+      try {
+        const res = await fetch("/api/resolve", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ url: clean, hd: hdFlag }),
+        });
+        const j = await res.json().catch(() => ({}));
+        if (res.status === 429) {
+          const n = typeof j.retryAfterSec === "number" ? j.retryAfterSec : 60;
+          setError(`Terlalu banyak permintaan. Coba lagi dalam ${n} detik.`);
+          return null;
+        }
+        if (!res.ok || !j.data) {
+          setError(j.error || "Gagal mengambil data. Coba lagi sebentar.");
+          return null;
+        }
+        const data = j.data as ResolveData;
+        cacheSet(clean, data);
+        setResult(data);
+        setResultUrl(clean);
+        setVideoRes("");
+        setPreviewIdx(0);
+        if (j.warning) setWarning(String(j.warning));
+        setTimeout(
+          () => document.getElementById("hasil")?.scrollIntoView({ behavior: "smooth", block: "start" }),
+          60,
+        );
+        return data;
+      } catch {
+        setError("Tidak bisa menghubungi server. Periksa koneksi lalu coba lagi.");
+        return null;
+      } finally {
+        setLoading(false);
+      }
+    },
+    [],
+  );
+
+  const onSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    void doResolve(url, hd);
+  };
+
+  /* Unduhan via proxy: HEAD preflight ukuran -> >120MB buka CDN langsung */
+  const downloadViaProxy = useCallback(
+    async (remote: string, filename: string, label: string) => {
+      setBusy(label);
+      setNotice("");
+      setError("");
+      try {
+        const head = await fetch(proxyUrl(remote, filename), { method: "HEAD" });
+        if (head.status === 413) {
+          window.open(remote, "_blank", "noopener");
+          setNotice(
+            "File lebih dari 120 MB, jadi dibuka langsung dari CDN di tab baru — bukan lewat proxy.",
+          );
+          return true;
+        }
+        if (!head.ok) throw new Error("head gagal");
+        const a = document.createElement("a");
+        a.href = proxyUrl(remote, filename);
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        return true;
+      } catch {
+        window.open(remote, "_blank", "noopener");
+        setNotice("Proxy tidak bisa dipakai untuk file ini, dibuka langsung dari CDN.");
+        return true;
+      } finally {
+        setBusy("");
+      }
+    },
+    [],
+  );
+
+  const handleDownload = async (remote: string, filename: string, label: string) => {
+    if (!result) return;
+    const ok = await downloadViaProxy(remote, filename, label);
+    if (ok) addHistory(result, resultUrl);
+  };
+
+  const downloadZip = async () => {
+    if (!result || result.images.length === 0) return;
+    setBusy("zip");
+    setError("");
+    setNotice("");
+    try {
+      const zip = new JSZip();
+      let i = 0;
+      for (const img of result.images) {
+        i += 1;
+        setNotice(`Menyiapkan ZIP… foto ${i} dari ${result.images.length}`);
+        const r = await fetch(proxyUrl(img));
+        if (!r.ok) throw new Error("foto gagal");
+        const blob = await r.blob();
+        zip.file(`foto-${String(i).padStart(2, "0")}.jpg`, blob);
+      }
+      const blob = await zip.generateAsync({ type: "blob" });
+      const objUrl = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = objUrl;
+      a.download = "kiraadown-semua-foto.zip";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(objUrl), 4000);
+      addHistory(result, resultUrl);
+      setNotice("ZIP semua foto berhasil dibuat di browser dan diunduh.");
+    } catch {
+      setError("Gagal membuat ZIP. Coba unduh foto satu per satu.");
+    } finally {
+      setBusy("");
+    }
+  };
+
+  const copyInfo = async () => {
+    if (!result) return;
+    const text = `${result.title}\n@${result.username} (${result.author})\n${resultUrl}`;
+    try {
+      await navigator.clipboard.writeText(text);
+      setNotice("Info disalin: judul, kreator, dan link siap ditempel untuk repost.");
+    } catch {
+      setError("Gagal menyalin info. Izin clipboard ditolak browser.");
+    }
+  };
+
+  /* ---------------- riwayat ---------------- */
+  const sortedHistory = [...history].sort(
+    (a, b) => Number(b.pinned) - Number(a.pinned) || +new Date(b.savedAt) - +new Date(a.savedAt),
+  );
+  const q = query.trim().toLowerCase();
+  const filtered = q
+    ? sortedHistory.filter((e) =>
+        [e.title, e.author, e.username, e.url].join(" ").toLowerCase().includes(q),
+      )
+    : sortedHistory;
+
+  const openEntry = async (e: HistoryEntry) => {
+    const cached = cacheGet(e.url);
+    if (cached) {
+      setResult(cached);
+      setResultUrl(e.url);
+      setWarning("");
+      setError("");
+      setPreviewIdx(0);
+      document.getElementById("hasil")?.scrollIntoView({ behavior: "smooth" });
+      return;
+    }
+    setUrl(e.url);
+    const data = await doResolve(e.url, false);
+    if (data) setUrl(e.url);
+  };
+
+  const lightningEntry = async (e: HistoryEntry) => {
+    const cached = cacheGet(e.url);
+    if (cached) {
+      if (cached.type === "images") {
+        setResult(cached);
+        setResultUrl(e.url);
+        setNotice("Slideshow dibuka dari cache sesi — semua foto dan tombol ZIP tetap bisa dipakai.");
+        document.getElementById("hasil")?.scrollIntoView({ behavior: "smooth" });
+        return;
+      }
+      const target = cached.video.hd || cached.video.noWatermark;
+      if (target) {
+        await downloadViaProxy(target, cached.video.hd ? "kiraadown-hd.mp4" : "kiraadown-tanpa-watermark.mp4", "lightning");
+        addHistory(cached, e.url);
+        setNotice("Diunduh langsung dari cache sesi, tanpa resolve ulang (0 request tambahan).");
+      }
+      return;
+    }
+    setNotice("Cache sesi tidak ada, mengambil ulang dari API…");
+    const data = await doResolve(e.url, false);
+    if (data && data.type === "video" && data.video.noWatermark) {
+      await downloadViaProxy(data.video.noWatermark, "kiraadown-tanpa-watermark.mp4", "lightning");
+      addHistory(data, e.url);
+    }
+  };
+
+  const togglePin = (target: HistoryEntry) =>
+    setHistory((prev) =>
+      trimHistory(prev.map((e) => (e.url === target.url ? { ...e, pinned: !e.pinned } : e))),
+    );
+  const removeEntry = (target: HistoryEntry) =>
+    setHistory((prev) => prev.filter((e) => e.url !== target.url));
+
+  const exportHistory = () => {
+    const payload = { app: "KiraaDown", exportedAt: new Date().toISOString(), entries: history };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+    const objUrl = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = objUrl;
+    a.download = `kiraadown-riwayat-${new Date().toISOString().slice(0, 10)}.json`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(objUrl), 4000);
+    setNotice(`Riwayat diekspor: ${history.length} entri (termasuk status pin).`);
+  };
+
+  const importHistory = async (file: File | undefined) => {
+    if (!file) return;
+    try {
+      const parsed = JSON.parse(await file.text());
+      const list: unknown[] = Array.isArray(parsed)
+        ? parsed
+        : Array.isArray(parsed?.entries)
+          ? parsed.entries
+          : Array.isArray(parsed?.history)
+            ? parsed.history
+            : [];
+      const seen = new Set(history.map((e) => e.url));
+      const added: HistoryEntry[] = [];
+      let skipped = 0;
+      for (const item of list) {
+        const it = item as Partial<HistoryEntry>;
+        if (!it || typeof it.url !== "string" || !it.url || typeof it.title !== "string") {
+          skipped += 1;
+          continue;
+        }
+        if (seen.has(it.url)) {
+          skipped += 1;
+          continue;
+        }
+        seen.add(it.url);
+        added.push({
+          id: String(it.id || it.url),
+          url: it.url,
+          title: it.title,
+          author: String(it.author || ""),
+          username: String(it.username || ""),
+          avatar: String(it.avatar || ""),
+          cover: String(it.cover || ""),
+          type: it.type === "images" ? "images" : "video",
+          pinned: it.pinned === true,
+          savedAt:
+            typeof it.savedAt === "string" && !Number.isNaN(+new Date(it.savedAt))
+              ? it.savedAt
+              : new Date().toISOString(),
+        });
+      }
+      if (added.length) setHistory((prev) => trimHistory([...added, ...prev]));
+      setNotice(`Impor selesai: ${added.length} entri ditambahkan, ${skipped} dilewati (duplikat atau tidak valid).`);
+    } catch {
+      setError("File impor tidak valid. Gunakan JSON hasil ekspor KiraaDown.");
+    }
+  };
+
+  const isLivePhotoClip =
+    result?.type === "images" &&
+    result.video.noWatermark &&
+    result.video.noWatermark !== result.audio;
+
+  const themeButton = (extraClass = "") => (
+    <button
+      type="button"
+      onClick={toggleTheme}
+      aria-label={isDark ? "Ganti ke tema terang" : "Ganti ke tema gelap"}
+      title={isDark ? "Tema terang" : "Tema gelap"}
+      className={`relative grid h-10 w-10 place-items-center rounded-full border border-black/15 transition hover:bg-black/5 dark:border-white/20 dark:hover:bg-white/10 ${extraClass}`}
+    >
+      <Sun
+        size={18}
+        aria-hidden
+        className={`absolute transition-all duration-300 ${
+          isDark ? "rotate-0 scale-100 opacity-100" : "rotate-90 scale-75 opacity-0"
+        }`}
+      />
+      <Moon
+        size={18}
+        aria-hidden
+        className={`absolute transition-all duration-300 ${
+          isDark ? "-rotate-90 scale-75 opacity-0" : "rotate-0 scale-100 opacity-100"
+        }`}
+      />
+    </button>
+  );
+
+  return (
+    <div className="flex min-h-[100dvh] flex-col">
+      {/* Splash */}
+      <div
+        aria-hidden={splash ? undefined : true}
+        role={splash ? "status" : undefined}
+        aria-label="Memuat KiraaDown"
+        className={`fixed inset-0 z-[70] grid place-items-center bg-[#f2f0e8] transition-opacity duration-500 dark:bg-[#0d0f0c] ${
+          splash ? "opacity-100" : "pointer-events-none opacity-0"
+        }`}
+      >
+        <div className="flex flex-col items-center px-6 text-center">
+          <span className="splash-pop grid h-14 w-14 place-items-center rounded-[16px] bg-lime-500 font-mono text-2xl font-bold text-lime-950">
+            K
+          </span>
+          <p className="splash-rise splash-rise-1 mt-4 text-2xl font-bold tracking-tight text-neutral-900 dark:text-neutral-50">
+            KiraaDown
+          </p>
+          <p className="splash-rise splash-rise-2 mt-1 font-mono text-[11px] uppercase tracking-[0.2em] text-neutral-500 dark:text-neutral-400">
+            Menyiapkan unduhan
+          </p>
+          <div
+            aria-hidden
+            className="mt-5 h-1 w-44 overflow-hidden rounded-full bg-black/10 dark:bg-white/15"
+          >
+            <div className="splash-bar h-full w-full rounded-full bg-lime-500" />
+          </div>
+        </div>
+      </div>
+
+      {/* Header */}
+      <header
+        className={`sticky top-0 z-50 backdrop-blur-md transition-colors ${
+          scrolled || menuOpen
+            ? "border-b border-black/10 bg-[#f2f0e8]/85 dark:border-white/10 dark:bg-[#0d0f0c]/85"
+            : "border-b border-transparent"
+        }`}
+      >
+        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4">
+          <a href="#unduh" className="flex min-w-0 items-center gap-2.5" aria-label="KiraaDown ke atas">
+            <span className="grid h-9 w-9 shrink-0 -rotate-3 place-items-center rounded-[12px] bg-lime-500 font-mono text-lg font-bold text-lime-950">
+              K
+            </span>
+            <span className="min-w-0 leading-tight">
+              <span className="block font-bold tracking-tight">KiraaDown</span>
+              <span className="hidden items-center gap-1.5 font-mono text-[11px] opacity-70 sm:flex">
+                <span
+                  className={`inline-block h-1.5 w-1.5 animate-pulse rounded-full ${
+                    apiOk === null
+                      ? "bg-neutral-400"
+                      : apiOk
+                        ? "bg-emerald-500"
+                        : "bg-red-500"
+                  }`}
+                />
+                {apiOk === null ? "Menghubungi API" : apiOk ? "API aktif · Rp0" : "API bermasalah"}
+              </span>
+            </span>
+          </a>
+
+          <nav
+            aria-label="Navigasi utama"
+            className="hidden items-center gap-1 rounded-full border border-black/10 bg-white/60 p-1 text-sm dark:border-white/15 dark:bg-white/5 md:flex"
+          >
+            {NAV.map((n) =>
+              n.href.startsWith("#") ? (
+                <a
+                  key={n.href}
+                  href={n.href}
+                  className="rounded-full px-3.5 py-1.5 font-medium opacity-75 transition hover:bg-black/5 hover:opacity-100 dark:hover:bg-white/10"
+                >
+                  {n.label}
+                </a>
+              ) : (
+                <a
+                  key={n.href}
+                  href={n.href}
+                  className="rounded-full px-3.5 py-1.5 font-medium opacity-75 transition hover:bg-black/5 hover:opacity-100 dark:hover:bg-white/10"
+                >
+                  {n.label}
+                </a>
+              ),
+            )}
+            <button
+              type="button"
+              onClick={focusForm}
+              className="btn-pill ml-1 inline-flex items-center gap-1.5 bg-lime-500 px-4 py-1.5 font-bold text-lime-950 transition hover:bg-lime-400"
+            >
+              <Download size={15} aria-hidden /> Mulai
+            </button>
+            {themeButton("ml-1 w-9 h-9")}
+          </nav>
+
+          <div className="flex items-center gap-2 md:hidden">
+            <button
+              type="button"
+              onClick={focusForm}
+              className="btn-pill inline-flex items-center gap-1.5 bg-lime-500 px-3.5 py-2 text-sm font-bold text-lime-950 transition hover:bg-lime-400"
+            >
+              <Download size={14} aria-hidden /> Mulai
+            </button>
+            {themeButton()}
+            <button
+              type="button"
+              aria-label={menuOpen ? "Tutup menu" : "Buka menu"}
+              aria-expanded={menuOpen}
+              onClick={() => setMenuOpen((v) => !v)}
+              className="grid h-10 w-10 place-items-center rounded-full border border-black/15 transition hover:bg-black/5 dark:border-white/20 dark:hover:bg-white/10"
+            >
+              <span className="relative block h-[18px] w-[18px]" aria-hidden>
+                <Menu
+                  size={18}
+                  className={`absolute inset-0 transition-all duration-300 ${
+                    menuOpen ? "rotate-90 scale-75 opacity-0" : "rotate-0 scale-100 opacity-100"
+                  }`}
+                />
+                <X
+                  size={18}
+                  className={`absolute inset-0 transition-all duration-300 ${
+                    menuOpen ? "rotate-0 scale-100 opacity-100" : "-rotate-90 scale-75 opacity-0"
+                  }`}
+                />
+              </span>
+            </button>
+          </div>
+        </div>
+
+        {/* Panel menu mobile */}
+        {menuOpen && (
+          <nav
+            aria-label="Menu mobile"
+            className="border-t border-black/10 px-4 pb-4 pt-2 dark:border-white/10 md:hidden"
+          >
+            <ul className="space-y-1">
+              {NAV.map((n, i) => (
+                <li
+                  key={n.href}
+                  className="menu-item-in"
+                  style={{ animationDelay: `${i * 45}ms` }}
+                >
+                  <a
+                    href={n.href}
+                    onClick={() => setMenuOpen(false)}
+                    className="block rounded-xl px-3 py-2.5 font-medium transition hover:bg-black/5 dark:hover:bg-white/10"
+                  >
+                    {n.label}
+                  </a>
+                </li>
+              ))}
+              <li className="menu-item-in px-3 pt-2" style={{ animationDelay: "280ms" }}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    focusForm();
+                  }}
+                  className="btn-pill inline-flex items-center gap-1.5 bg-lime-500 px-4 py-2 font-bold text-lime-950 hover:bg-lime-400"
+                >
+                  <Download size={15} aria-hidden /> Mulai
+                </button>
+              </li>
+            </ul>
+          </nav>
+        )}
+      </header>
+
+      <main className="mx-auto w-full max-w-6xl flex-1 px-4">
+        {/* Hero / Unduh */}
+        <section id="unduh" className="scroll-mt-24 pb-10 pt-12 md:pt-16">
+          <div className="grid items-start gap-10 lg:grid-cols-2">
+            <div>
+              <p className="font-mono text-[11px] uppercase tracking-[0.22em] text-lime-700 dark:text-lime-400">
+                Downloader TikTok gratis
+              </p>
+              <h1 className="mt-4 text-4xl font-bold leading-[1.05] tracking-tight md:text-5xl">
+                Tempel link, <em className="font-semibold">pratinjau,</em> unduh.
+              </h1>
+              <p className="mt-4 max-w-xl text-base leading-relaxed text-neutral-600 dark:text-neutral-300">
+                Video tanpa watermark, slideshow foto, dan audio MP3. Riwayat hanya tersimpan di
+                perangkat kamu. Tidak ada akun, tidak ada biaya.
+              </p>
+
+              <form onSubmit={onSubmit} className="mt-6 max-w-xl">
+                <label htmlFor="tiktok-url" className="text-sm font-semibold">
+                  Link TikTok
+                </label>
+                <div className="mt-2 flex flex-col gap-2 sm:flex-row sm:items-center">
+                  <div className="relative min-w-0 flex-1">
+                    <Link2 size={16} aria-hidden className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-neutral-400" />
+                    <input
+                      ref={inputRef}
+                      id="tiktok-url"
+                      type="url"
+                      inputMode="url"
+                      autoComplete="off"
+                      placeholder="https://www.tiktok.com/@user/video/…"
+                      value={url}
+                      onChange={(e) => setUrl(e.target.value)}
+                      onFocus={() => void tryClipboard(false)}
+                      className="w-full rounded-2xl border border-black/15 bg-white/70 py-3 pl-10 pr-4 outline-none transition placeholder:text-neutral-400 focus:border-lime-600 focus:ring-2 focus:ring-lime-500/40 dark:border-white/20 dark:bg-white/5 dark:focus:border-lime-400"
+                    />
+                  </div>
+                  <div className="flex shrink-0 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => void tryClipboard(true)}
+                      className="btn-pill inline-flex items-center gap-1.5 border border-black/15 bg-white/60 px-4 py-3 text-sm font-medium transition hover:bg-black/5 dark:border-white/20 dark:bg-white/5 dark:hover:bg-white/10"
+                    >
+                      <ClipboardPaste size={15} aria-hidden /> Tempel
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={loading}
+                      className="btn-pill inline-flex items-center justify-center gap-1.5 bg-lime-500 px-5 py-3 text-sm font-bold text-lime-950 transition hover:bg-lime-400 disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      {loading ? (
+                        <>
+                          <Loader2 size={15} className="animate-spin" aria-hidden /> Mengambil…
+                        </>
+                      ) : (
+                        <>
+                          <Download size={15} aria-hidden /> Ambil
+                        </>
+                      )}
+                    </button>
+                  </div>
+                </div>
+                <p className="mt-2.5 text-xs leading-relaxed text-neutral-500 dark:text-neutral-400">
+                  Mendukung tiktok.com, vm.tiktok.com, vt.tiktok.com, dan m.tiktok.com. Salin link lewat
+                  tombol Bagikan di aplikasi TikTok.
+                </p>
+                <label className="mt-3 flex w-fit cursor-pointer items-center gap-2.5 text-sm text-neutral-700 dark:text-neutral-200">
+                  <input
+                    type="checkbox"
+                    checked={hd}
+                    onChange={(e) => setHd(e.target.checked)}
+                    className="h-4 w-4 rounded accent-lime-500"
+                  />
+                  Minta kualitas HD bila tersedia
+                </label>
+              </form>
+            </div>
+
+            <aside aria-label="Cara pakai" className="rounded-3xl border border-black/10 bg-white/40 p-5 dark:border-white/10 dark:bg-white/[0.03] md:p-6">
+              <h2 className="font-mono text-[11px] uppercase tracking-[0.22em] text-neutral-500 dark:text-neutral-400">
+                Cara pakai
+              </h2>
+              <ol className="mt-4 space-y-3">
+                {[
+                  "Salin link dari aplikasi TikTok lewat tombol Bagikan.",
+                  "Tempel di kolom kiri. Izin clipboard membuat ini otomatis.",
+                  "Tekan Ambil, cek pratinjau, pilih format unduhan.",
+                ].map((step, i) => (
+                  <li key={step} className="flex items-start gap-3 text-sm leading-relaxed">
+                    <span className="mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full bg-lime-500 font-mono text-xs font-bold text-lime-950">
+                      {i + 1}
+                    </span>
+                    <span>{step}</span>
+                  </li>
+                ))}
+              </ol>
+              <p className="mt-4 rounded-2xl bg-black/[0.04] p-3.5 text-sm leading-relaxed text-neutral-600 dark:bg-white/[0.05] dark:text-neutral-300">
+                Live Photo TikTok pada dasarnya adalah pasangan foto plus klip video pendek.
+                KiraaDown menampilkan keduanya bila penyedia mengembalikannya, jadi tidak ada yang
+                hilang.
+              </p>
+            </aside>
+          </div>
+
+          <div aria-live="polite">
+            {error && (
+              <p className="mt-4 max-w-3xl rounded-2xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm font-medium text-red-700 dark:text-red-300">
+                {error}
+              </p>
+            )}
+            {notice && (
+              <p className="mt-4 max-w-3xl rounded-2xl border border-lime-600/30 bg-lime-500/10 px-4 py-3 text-sm font-medium text-lime-800 dark:text-lime-300">
+                {notice}
+              </p>
+            )}
+            {warning && (
+              <div className="mt-4 flex max-w-3xl flex-wrap items-center gap-3 rounded-2xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-800 dark:text-amber-200">
+                <span className="min-w-0 flex-1">{warning}</span>
+                <button
+                  type="button"
+                  disabled={loading}
+                  onClick={() => void doResolve(resultUrl || url, hd)}
+                  className="btn-pill inline-flex items-center gap-1.5 bg-amber-500 px-3.5 py-1.5 font-bold text-amber-950 transition hover:bg-amber-400 disabled:opacity-50"
+                >
+                  <RotateCcw size={14} aria-hidden /> Coba lagi
+                </button>
+              </div>
+            )}
+          </div>
+        </section>
+
+        {/* Format (selalu tampil) */}
+        <section aria-label="Format unduhan" className="border-t border-black/10 py-8 dark:border-white/10">
+          <div className="grid items-start gap-6 lg:grid-cols-[0.85fr_1.15fr]">
+            <div>
+              <h2 className="text-xl font-bold tracking-tight md:text-2xl">Satu link, semua format.</h2>
+              <p className="mt-1.5 max-w-md text-sm leading-relaxed text-neutral-500 dark:text-neutral-400">
+                Geser daftar format. Semua tombol unduh muncul setelah link berhasil dibaca, jadi
+                kamu tidak perlu menebak.
+              </p>
+            </div>
+            <div className="no-scrollbar -mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-2 lg:mx-0 lg:px-0">
+              {FORMATS.map((f) => (
+                <div
+                  key={f.title}
+                  className="w-[190px] shrink-0 snap-start rounded-2xl border border-black/10 bg-white/40 p-4 dark:border-white/10 dark:bg-white/[0.03]"
+                >
+                  <p className="text-sm font-bold tracking-tight">{f.title}</p>
+                  <p className="mt-1 text-xs leading-relaxed text-neutral-500 dark:text-neutral-400">{f.desc}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* Hasil / pratinjau + unduhan */}
+        {result && (
+          <section id="hasil" className="scroll-mt-24 py-10" aria-label="Hasil pratinjau">
+            <div className="overflow-hidden rounded-3xl border border-black/10 bg-white/60 dark:border-white/10 dark:bg-white/5">
+              <div className="grid md:grid-cols-[320px_1fr]">
+                <div className="p-4">
+                  {result.type === "video" && result.video.noWatermark ? (
+                    <>
+                      <video
+                        key={result.video.noWatermark}
+                        src={result.video.noWatermark}
+                        poster={result.cover || undefined}
+                        controls
+                        playsInline
+                        preload="metadata"
+                        className="aspect-[3/4] w-full rounded-2xl bg-black object-cover"
+                        onLoadedMetadata={(e) => {
+                          const v = e.currentTarget;
+                          if (v.videoWidth) setVideoRes(`${v.videoWidth}×${v.videoHeight}`);
+                        }}
+                      />
+                      {videoRes && (
+                        <p className="mt-2 font-mono text-[11px] text-neutral-500 dark:text-neutral-400">
+                          Resolusi terkirim: {videoRes}
+                        </p>
+                      )}
+                    </>
+                  ) : result.images.length > 0 ? (
+                    <>
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={result.images[previewIdx] || result.cover}
+                        alt={result.title || "Foto slideshow"}
+                        className="aspect-[3/4] w-full rounded-2xl bg-black object-cover"
+                      />
+                      <div className="no-scrollbar mt-2 flex gap-2 overflow-x-auto pb-1">
+                        {result.images.map((img, i) => (
+                          <button
+                            key={`${img}-${i}`}
+                            type="button"
+                            onClick={() => setPreviewIdx(i)}
+                            aria-label={`Foto ${i + 1}`}
+                            className={`shrink-0 overflow-hidden rounded-lg ring-2 ring-offset-1 ring-offset-transparent transition ${
+                              i === previewIdx ? "ring-lime-500" : "ring-transparent opacity-70 hover:opacity-100"
+                            }`}
+                          >
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img src={img} alt="" className="h-14 w-11 object-cover" />
+                          </button>
+                        ))}
+                      </div>
+                    </>
+                  ) : result.cover ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={result.cover}
+                      alt={result.title || "Cover"}
+                      className="aspect-[3/4] w-full rounded-2xl bg-black object-cover"
+                    />
+                  ) : (
+                    <div className="grid aspect-[3/4] w-full place-items-center rounded-2xl bg-black/5 dark:bg-white/5">
+                      <Music2 size={40} className="opacity-30" aria-hidden />
+                    </div>
+                  )}
+                </div>
+
+                <div className="min-w-0 p-4 pl-0 pr-4 md:p-6 md:pl-0">
+                  <h2 className="break-words text-xl font-bold leading-snug tracking-tight">
+                    {result.title || "Tanpa judul"}
+                  </h2>
+                  <div className="mt-3 flex flex-wrap items-center gap-3">
+                    {result.avatar && (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={result.avatar}
+                        alt=""
+                        className="h-10 w-10 rounded-full object-cover"
+                      />
+                    )}
+                    <div className="min-w-0 leading-tight">
+                      <p className="truncate font-semibold">{result.author}</p>
+                      {result.username && (
+                        <a
+                          href={`https://www.tiktok.com/@${result.username}`}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="text-sm text-neutral-500 underline-offset-2 hover:underline dark:text-neutral-400"
+                        >
+                          @{result.username}
+                        </a>
+                      )}
+                    </div>
+                    <span className="ml-auto rounded-full border border-black/10 px-2.5 py-1 font-mono text-[11px] uppercase tracking-wider text-neutral-500 dark:border-white/15 dark:text-neutral-400">
+                      {result.source}
+                      {result.hdRequested ? " · HD" : ""}
+                    </span>
+                  </div>
+
+                  <dl className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-sm text-neutral-600 dark:text-neutral-300">
+                    <span className="inline-flex items-center gap-1.5">
+                      <Heart size={15} aria-hidden /> {compact(result.likes)}
+                    </span>
+                    <span className="inline-flex items-center gap-1.5">
+                      <MessageCircle size={15} aria-hidden /> {compact(result.comments)}
+                    </span>
+                    <span className="inline-flex items-center gap-1.5">
+                      <Share2 size={15} aria-hidden /> {compact(result.shares)}
+                    </span>
+                    {result.duration > 0 && (
+                      <span className="inline-flex items-center gap-1.5">
+                        <Clock size={15} aria-hidden /> {result.duration} dtk
+                      </span>
+                    )}
+                    {result.createdAt && <span>{fmtDate(result.createdAt)}</span>}
+                  </dl>
+
+                  <button
+                    type="button"
+                    onClick={() => void copyInfo()}
+                    className="btn-pill mt-5 inline-flex items-center gap-1.5 border border-black/15 bg-white/60 px-4 py-2 text-sm font-medium transition hover:bg-black/5 dark:border-white/20 dark:bg-white/5 dark:hover:bg-white/10"
+                  >
+                    <Copy size={15} aria-hidden /> Salin info
+                  </button>
+
+                  {/* Grid unduhan */}
+                  <h3 className="mt-7 text-base font-bold tracking-tight">Satu link, semua format.</h3>
+                  <p className="mt-1 text-sm text-neutral-500 dark:text-neutral-400">
+                    Semua tombol unduh muncul setelah link berhasil dibaca, jadi kamu tidak perlu
+                    menebak.
+                  </p>
+
+                  {result.type === "video" ? (
+                    <div className="no-scrollbar -mx-4 mt-4 flex snap-x gap-3 overflow-x-auto px-4 pb-2 md:mx-0 md:px-0">
+                      <DownloadCard
+                        icon={<Sparkles size={20} aria-hidden />}
+                        title="MP4 tanpa watermark"
+                        desc="Bersih, siap repost dengan izin."
+                        disabled={!result.video.noWatermark || busy === "nowm"}
+                        busy={busy === "nowm"}
+                        onClick={() =>
+                          void handleDownload(result.video.noWatermark, "kiraadown-tanpa-watermark.mp4", "nowm")
+                        }
+                      />
+                      <DownloadCard
+                        icon={<Flag size={20} aria-hidden />}
+                        title="MP4 watermark"
+                        desc="Cadangan bila versi bersih gagal."
+                        disabled={!result.video.watermark || busy === "wm"}
+                        busy={busy === "wm"}
+                        onClick={() =>
+                          void handleDownload(result.video.watermark, "kiraadown-watermark.mp4", "wm")
+                        }
+                      />
+                      <DownloadCard
+                        icon={<MonitorPlay size={20} aria-hidden />}
+                        title="MP4 HD"
+                        desc={result.video.hd ? "Resolusi tertinggi bila tersedia." : "Tidak tersedia untuk link ini — aktifkan HD lalu Ambil ulang."}
+                        disabled={!result.video.hd || busy === "hd"}
+                        busy={busy === "hd"}
+                        onClick={() => void handleDownload(result.video.hd, "kiraadown-hd.mp4", "hd")}
+                      />
+                      <DownloadCard
+                        icon={<Music size={20} aria-hidden />}
+                        title="MP3 audio"
+                        desc="Suara untuk nada dering atau edit."
+                        disabled={!result.audio || busy === "audio"}
+                        busy={busy === "audio"}
+                        onClick={() => void handleDownload(result.audio, "kiraadown-audio.mp3", "audio")}
+                      />
+                    </div>
+                  ) : (
+                    <>
+                      <div className="no-scrollbar -mx-4 mt-4 flex snap-x gap-3 overflow-x-auto px-4 pb-2 md:mx-0 md:px-0">
+                        <DownloadCard
+                          icon={<ImageIcon size={20} aria-hidden />}
+                          title={`Foto satuan (${result.images.length})`}
+                          desc="Tiap frame slideshow, di bawah ini."
+                          disabled={result.images.length === 0}
+                          onClick={() => document.getElementById("foto-satuan")?.scrollIntoView({ behavior: "smooth" })}
+                        />
+                        <DownloadCard
+                          icon={<Archive size={20} aria-hidden />}
+                          title="ZIP semua foto"
+                          desc="Dibuat di browser, hemat server."
+                          disabled={busy === "zip" || result.images.length === 0}
+                          busy={busy === "zip"}
+                          onClick={() => void downloadZip()}
+                        />
+                        {isLivePhotoClip && (
+                          <DownloadCard
+                            icon={<FileVideo size={20} aria-hidden />}
+                            title="Klip Live Photo"
+                            desc="Klip gerak pasangan foto ini."
+                            disabled={busy === "live" || !result.video.noWatermark}
+                            busy={busy === "live"}
+                            onClick={() =>
+                              void handleDownload(result.video.noWatermark, "kiraadown-live-photo.mp4", "live")
+                            }
+                          />
+                        )}
+                        <DownloadCard
+                          icon={<Music size={20} aria-hidden />}
+                          title="MP3 audio"
+                          desc="Suara untuk nada dering atau edit."
+                          disabled={!result.audio || busy === "audio"}
+                          busy={busy === "audio"}
+                          onClick={() => void handleDownload(result.audio, "kiraadown-audio.mp3", "audio")}
+                        />
+                      </div>
+                      <div id="foto-satuan" className="mt-4 scroll-mt-28">
+                        <p className="text-sm font-semibold">Foto satuan</p>
+                        <div className="mt-2 flex flex-wrap gap-2">
+                          {result.images.map((img, i) => (
+                            <button
+                              key={`${img}-${i}`}
+                              type="button"
+                              disabled={busy === `foto-${i}`}
+                              onClick={() =>
+                                void handleDownload(img, `kiraadown-foto-${i + 1}.jpg`, `foto-${i}`)
+                              }
+                              className="btn-pill inline-flex items-center gap-1.5 border border-black/15 bg-white/60 px-3 py-1.5 text-sm font-medium transition hover:bg-black/5 disabled:opacity-50 dark:border-white/20 dark:bg-white/5 dark:hover:bg-white/10"
+                            >
+                              {busy === `foto-${i}` ? (
+                                <Loader2 size={14} className="animate-spin" aria-hidden />
+                              ) : (
+                                <ImageIcon size={14} aria-hidden />
+                              )}
+                              Foto {i + 1}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    </>
+                  )}
+                  {!result.video.noWatermark && !result.audio && result.type === "video" && (
+                    <p className="mt-3 text-sm text-neutral-500 dark:text-neutral-400">
+                      Penyedia tidak mengembalikan link unduhan untuk konten ini. Coba lagi atau
+                      gunakan URL lain.
+                    </p>
+                  )}
+                </div>
+              </div>
+            </div>
+          </section>
+        )}
+
+        <div className="grid items-start gap-10 lg:grid-cols-2">
+        {/* Riwayat */}
+        <section id="riwayat" className="scroll-mt-24 py-6" aria-label="Riwayat perangkat">
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <h2 className="text-2xl font-bold tracking-tight md:text-3xl">Riwayat perangkat</h2>
+              <p className="mt-1 text-sm text-neutral-500 dark:text-neutral-400">
+                Tersimpan di localStorage browser. Maksimal 30 entri. Tanpa database, tanpa akun.
+              </p>
+            </div>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={exportHistory}
+                disabled={history.length === 0}
+                className="btn-pill inline-flex items-center gap-1.5 border border-black/15 bg-white/60 px-4 py-2 text-sm font-medium transition hover:bg-black/5 disabled:opacity-40 dark:border-white/20 dark:bg-white/5 dark:hover:bg-white/10"
+              >
+                <Download size={15} aria-hidden /> Ekspor
+              </button>
+              <label className="btn-pill inline-flex cursor-pointer items-center gap-1.5 border border-black/15 bg-white/60 px-4 py-2 text-sm font-medium transition hover:bg-black/5 dark:border-white/20 dark:bg-white/5 dark:hover:bg-white/10">
+                <Upload size={15} aria-hidden /> Impor
+                <input
+                  type="file"
+                  accept="application/json,.json"
+                  className="sr-only"
+                  onChange={(e) => {
+                    void importHistory(e.target.files?.[0]);
+                    e.target.value = "";
+                  }}
+                />
+              </label>
+            </div>
+          </div>
+
+          {history.length > 0 && (
+            <>
+          <div className="relative mt-5 max-w-xl">
+            <Search
+              size={16}
+              aria-hidden
+              className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-neutral-400"
+            />
+            <label htmlFor="history-search" className="sr-only">
+              Cari riwayat
+            </label>
+            <input
+              id="history-search"
+              type="search"
+              placeholder="Cari judul, kreator, username, atau link…"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              className="w-full rounded-2xl border border-black/15 bg-white/70 py-3 pl-10 pr-4 outline-none transition placeholder:text-neutral-400 focus:border-lime-600 focus:ring-2 focus:ring-lime-500/40 dark:border-white/20 dark:bg-white/5 dark:focus:border-lime-400"
+            />
+          </div>
+          {history.length > 0 && (
+            <p className="mt-2 font-mono text-[11px] uppercase tracking-wider text-neutral-500 dark:text-neutral-400">
+              {filtered.length} dari {history.length} entri
+            </p>
+          )}
+            </>
+          )}
+
+          {filtered.length === 0 ? (
+            <p className="mt-6 max-w-2xl rounded-2xl border border-dashed border-black/15 px-4 py-8 text-center text-sm text-neutral-500 dark:border-white/15 dark:text-neutral-400">
+              {history.length === 0
+                ? "Belum ada riwayat. Setiap unduhan sukses tercatat di sini dan bisa dibuka ulang dengan satu klik."
+                : "Tidak ada riwayat yang cocok dengan pencarian kamu."}
+            </p>
+          ) : (
+            <ul className="mt-5 grid gap-3 md:grid-cols-2">
+              {filtered.map((e) => (
+                <li
+                  key={e.url}
+                  className="flex min-w-0 gap-3 overflow-hidden rounded-2xl border border-black/10 bg-white/50 p-3 dark:border-white/10 dark:bg-white/5"
+                >
+                  {e.cover ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={e.cover}
+                      alt=""
+                      className="h-20 w-14 shrink-0 rounded-xl object-cover"
+                    />
+                  ) : (
+                    <div className="grid h-20 w-14 shrink-0 place-items-center rounded-xl bg-black/5 dark:bg-white/5">
+                      <Music2 size={20} className="opacity-30" aria-hidden />
+                    </div>
+                  )}
+                  <div className="min-w-0 flex-1">
+                    <p className="line-clamp-2 break-words text-sm font-semibold leading-snug">
+                      {e.title || "Tanpa judul"}
+                    </p>
+                    <p className="mt-0.5 truncate text-xs text-neutral-500 dark:text-neutral-400">
+                      {e.author}
+                      {e.username ? ` · @${e.username}` : ""} · {fmtDate(e.savedAt)}
+                      {e.pinned ? " · Disematkan" : ""}
+                    </p>
+                    <div className="mt-2 flex flex-wrap gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => void openEntry(e)}
+                        className="btn-pill inline-flex items-center gap-1.5 bg-lime-500 px-3 py-1.5 text-xs font-bold text-lime-950 transition hover:bg-lime-400"
+                      >
+                        <FolderOpen size={13} aria-hidden /> Buka
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void lightningEntry(e)}
+                        title="Unduh langsung dari cache sesi (tanpa resolve ulang)"
+                        className="btn-pill inline-flex items-center gap-1.5 border border-black/15 bg-white/60 px-3 py-1.5 text-xs font-medium transition hover:bg-black/5 dark:border-white/20 dark:bg-white/5 dark:hover:bg-white/10"
+                      >
+                        <Zap size={13} aria-hidden /> Langsung
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => togglePin(e)}
+                        aria-pressed={e.pinned}
+                        title={e.pinned ? "Lepas pin" : "Sematkan di atas"}
+                        className="btn-pill inline-flex items-center gap-1.5 border border-black/15 bg-white/60 px-3 py-1.5 text-xs font-medium transition hover:bg-black/5 dark:border-white/20 dark:bg-white/5 dark:hover:bg-white/10"
+                      >
+                        {e.pinned ? <PinOff size={13} aria-hidden /> : <Pin size={13} aria-hidden />}
+                        {e.pinned ? "Lepas" : "Pin"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => removeEntry(e)}
+                        aria-label={`Hapus ${e.title}`}
+                        title="Hapus dari riwayat"
+                        className="btn-pill inline-flex items-center px-2.5 py-1.5 text-xs font-medium text-red-600 transition hover:bg-red-500/10 dark:text-red-400"
+                      >
+                        <Trash2 size={13} aria-hidden />
+                      </button>
+                    </div>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+
+        {/* Batas gratis */}
+        <section id="batas" className="scroll-mt-24 py-6" aria-label="Batas paket gratis">
+          <div className="rounded-3xl border border-black/10 bg-white/40 p-5 dark:border-white/10 dark:bg-white/[0.03] md:p-6">
+            <h2 className="text-xl font-bold tracking-tight">Batas paket gratis</h2>
+            <p className="mt-1 text-sm text-neutral-500 dark:text-neutral-400">Jujur soal limit agar tidak kaget.</p>
+            <dl className="mt-4">
+              {LIMITS.map((l) => (
+                <div key={l.name} className="flex items-baseline gap-4 border-t border-black/10 py-2.5 text-sm dark:border-white/10">
+                  <dt className="w-32 shrink-0 font-mono text-[11px] uppercase tracking-wider text-neutral-500 dark:text-neutral-400">{l.name}</dt>
+                  <dd className="min-w-0 flex-1 leading-relaxed">{l.desc}</dd>
+                </div>
+              ))}
+            </dl>
+            <p className="mt-3 text-xs leading-relaxed text-neutral-500 dark:text-neutral-400">
+              Bila TikWM sedang sibuk, app otomatis menampilkan metadata oEmbed plus tombol coba
+              lagi. Fitur tanpa watermark bergantung pada penyedia gratis, jadi tidak dijamin 100
+              persen setiap saat.
+            </p>
+          </div>
+        </section>
+        </div>
+
+        {/* Kontak */}
+        <section id="kontak" className="scroll-mt-24 py-10" aria-label="Kontak">
+          <div className="grid items-start gap-8 lg:grid-cols-2">
+            <div>
+              <h2 className="text-2xl font-bold tracking-tight md:text-3xl">Nemu bug atau punya ide?</h2>
+              <p className="mt-2 max-w-md text-sm leading-relaxed text-neutral-600 dark:text-neutral-300">
+                KiraaDown dirawat oleh kiraadityaa. Kirim link yang gagal, tangkapan layar, dan pesan
+                error bila ada. Makin lengkap laporanmu, makin cepat diperbaiki.
+              </p>
+              <p className="mt-2 font-mono text-[11px] leading-relaxed text-neutral-500 dark:text-neutral-400">
+                WhatsApp aktif di jam wajar WIB. Kanal lain dibalas saat sempat.
+              </p>
+            </div>
+            <ul className="divide-y divide-black/10 overflow-hidden rounded-3xl border border-black/10 bg-white/40 dark:divide-white/10 dark:border-white/10 dark:bg-white/[0.03]">
+              {CONTACTS.map((c) => (
+                <li key={c.href}>
+                  <a href={c.href} target="_blank" rel="noreferrer" className="group flex items-center gap-3 px-4 py-3 transition hover:bg-black/[0.03] dark:hover:bg-white/[0.04]">
+                    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-lime-500/15 text-lime-700 dark:text-lime-300">
+                      <c.icon size={17} aria-hidden />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-bold">{c.title}</span>
+                      <span className="block truncate text-xs text-neutral-500 dark:text-neutral-400">{c.desc}</span>
+                    </span>
+                    <span className="btn-pill shrink-0 bg-lime-500 px-3.5 py-1.5 text-xs font-bold text-lime-950 transition group-hover:bg-lime-400">Hubungi</span>
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
+
+        {/* FAQ */}
+        <section id="faq" className="scroll-mt-24 py-10" aria-label="Pertanyaan umum">
+          <h2 className="text-2xl font-bold tracking-tight md:text-3xl">Pertanyaan umum</h2>
+          <div className="mt-5 border-t border-black/10 dark:border-white/10">
+            {FAQS.map((f, i) => {
+              const open = openFaq === i;
+              return (
+                <div key={f.q} className="border-b border-black/10 dark:border-white/10">
+                  <h3>
+                    <button
+                      type="button"
+                      aria-expanded={open}
+                      onClick={() => setOpenFaq(open ? null : i)}
+                      className="flex w-full items-center justify-between gap-3 py-4 text-left text-[15px] font-medium transition hover:opacity-75"
+                    >
+                      {f.q}
+                      <Plus size={17} aria-hidden className={`shrink-0 transition-transform duration-300 ${open ? "rotate-45" : ""}`} />
+                    </button>
+                  </h3>
+                  {open && (
+                    <p className="max-w-3xl pb-5 text-sm leading-relaxed text-neutral-600 dark:text-neutral-300">{f.a}</p>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      </main>
+
+      <footer className="border-t border-black/10 dark:border-white/10">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-4 py-6 font-mono text-[11px] text-neutral-500 dark:text-neutral-400">
+          <p>KiraaDown : Rp0 / $0 : Vercel Hobby : .vercel.app</p>
+          <p>Gunakan dengan bijak. Hormati kreator dan hak cipta.</p>
+        </div>
+      </footer>
+    </div>
+  );
+}
+
+function DownloadCard({
+  icon,
+  title,
+  desc,
+  disabled,
+  busy,
+  onClick,
+}: {
+  icon: React.ReactNode;
+  title: string;
+  desc: string;
+  disabled?: boolean;
+  busy?: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <div className="w-[220px] shrink-0 snap-start rounded-2xl border border-black/10 bg-white/60 p-4 dark:border-white/10 dark:bg-white/5">
+      <span className="grid h-10 w-10 place-items-center rounded-xl bg-lime-500/20 text-lime-700 dark:text-lime-300">
+        {icon}
+      </span>
+      <p className="mt-3 font-bold tracking-tight">{title}</p>
+      <p className="mt-1 min-h-10 text-sm leading-relaxed text-neutral-500 dark:text-neutral-400">
+        {desc}
+      </p>
+      <button
+        type="button"
+        disabled={disabled}
+        onClick={onClick}
+        className="btn-pill mt-3 inline-flex w-full items-center justify-center gap-1.5 bg-lime-500 px-4 py-2.5 text-sm font-bold text-lime-950 transition hover:bg-lime-400 disabled:cursor-not-allowed disabled:opacity-40"
+      >
+        {busy ? (
+          <Loader2 size={15} className="animate-spin" aria-hidden />
+        ) : (
+          <Download size={15} aria-hidden />
+        )}
+        {busy ? "Menyiapkan…" : "Unduh"}
+      </button>
+    </div>
+  );
+}

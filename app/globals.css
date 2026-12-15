@@ -1,0 +1,76 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-sans: var(--font-geist-sans), ui-sans-system, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+/* Scrollbar visual disembunyikan tanpa mematikan fungsi scroll (v1.1.0) */
+html {
+  scrollbar-width: none;
+}
+::-webkit-scrollbar {
+  display: none;
+}
+
+body {
+  overflow-x: clip;
+}
+
+.btn-pill {
+  border-radius: 9999px;
+  transition: transform 0.15s ease, background-color 0.15s ease, opacity 0.15s ease;
+}
+.btn-pill:active {
+  transform: scale(0.97);
+}
+
+/* Splash (v1.1.0) */
+@keyframes splash-pop {
+  from { transform: scale(0.85) rotate(-8deg); opacity: 0; }
+  to { transform: scale(1) rotate(-3deg); opacity: 1; }
+}
+@keyframes splash-rise {
+  from { transform: translateY(10px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+@keyframes splash-bar {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(0); }
+}
+.splash-pop { animation: splash-pop 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.2) both; }
+.splash-rise { animation: splash-rise 0.5s ease both; }
+.splash-rise-1 { animation-delay: 0.08s; }
+.splash-rise-2 { animation-delay: 0.16s; }
+.splash-bar { animation: splash-bar 0.9s ease-in-out both; }
+
+/* Menu mobile: panel meluncur + stagger (v1.3.0) */
+@keyframes menu-in {
+  from { transform: translateY(-8px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+.menu-item-in { animation: menu-in 0.28s ease both; }
+
+/* Horizontal scroll untuk daftar format */
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .splash-pop, .splash-rise, .splash-bar, .menu-item-in {
+    animation: none !important;
+  }
+  *, *::before, *::after {
+    transition-duration: 0.01ms !important;
+  }
+}

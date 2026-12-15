@@ -1,0 +1,18 @@
+feature,area,priority,original,clone,notes
+Resolve TikWM chain,backend,must,yes,yes,POST /api/resolve mapping play/wmplay/hdplay/music/images
+Fallback worker tdownv4,backend,must,yes,yes,tdownv4.sl-bjs.workers.dev/?down=
+Fallback oEmbed + warning,backend,must,yes,yes,metadata dasar + tombol coba lagi
+Rate limit 10/menit/IP,backend,must,yes,yes,429 retryAfterSec + Retry-After
+Proxy stream maks 120MB,backend,must,yes,yes,HEAD X-File-Size/X-Max-Bytes + 413
+Unduh nowm/wm/HD/MP3,frontend,must,yes,yes,live photo foto+klip
+Slideshow foto satuan + ZIP browser,frontend,must,yes,yes,JSZip klien
+Pratinjau + label resolusi terkirim,frontend,must,yes,yes,metadata video browser
+Riwayat localStorage 30 + pin + search,frontend,must,yes,yes,tanpa DB
+Ekspor/impor riwayat JSON,frontend,must,yes,yes,dedup by link
+Salin info,frontend,should,yes,yes,judul kreator link
+Tema manual default gelap,frontend,must,yes,yes,kiraadown-theme sebelum paint
+Splash + header status API,frontend,must,yes,yes,menu mobile stagger reduced-motion
+PWA installable + offline shell,frontend,must,yes,yes,manifest + SW
+SEO OG/sitemap/robots/JSON-LD,frontend,must,yes,yes,FAQPage + WebApplication
+Halaman /perkembangan,frontend,must,yes,yes,changelog v1.0-v1.9
+Akun/database/iklan,backend,could,no,no,di luar scope clone murni
