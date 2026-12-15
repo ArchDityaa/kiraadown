@@ -36,6 +36,12 @@ import {
   Link2,
   X,
   FolderOpen,
+  BadgeCheck,
+  CheckCircle2,
+  Film,
+  Info,
+  Pause,
+  Play,
 } from "lucide-react";
 import type { ResolveData, HistoryEntry } from "@/lib/types";
 
@@ -137,6 +143,17 @@ const fmtDate = (iso: string) => {
     : new Intl.DateTimeFormat("id-ID", { dateStyle: "medium" }).format(d);
 };
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const fmtDateTime = (iso: string) => {
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime())
+    ? ""
+    : new Intl.DateTimeFormat("id-ID", {
+        day: "2-digit", month: "2-digit", year: "numeric",
+        hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false,
+      }).format(d);
+};
+const fmtDuration = (sec: number) =>
+  sec > 0 ? `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}` : "-";
 
 function extractUrl(raw: string): string {
   const m = raw.match(/https?:\/\/[^\s]+/i);
@@ -196,6 +213,8 @@ export default function DownApp() {
   const [videoRes, setVideoRes] = useState("");
   const [previewIdx, setPreviewIdx] = useState(0);
   const [busy, setBusy] = useState("");
+  const [playing, setPlaying] = useState(false);
+  const videoRef = useRef<HTMLVideoElement>(null);
 
   const [history, setHistory] = useState<HistoryEntry[]>([]);
   const [histLoaded, setHistLoaded] = useState(false);
@@ -399,6 +418,8 @@ export default function DownApp() {
         }
         const data = j.data as ResolveData;
         cacheSet(clean, data);
+        addHistory(data, clean);
+        setPlaying(false);
         setResult(data);
         setResultUrl(clean);
         setVideoRes("");
@@ -498,6 +519,13 @@ export default function DownApp() {
     }
   };
 
+  const togglePlay = () => {
+    const v = videoRef.current;
+    if (!v) return;
+    if (v.paused) void v.play().catch(() => undefined);
+    else v.pause();
+  };
+
   const copyInfo = async () => {
     if (!result) return;
     const text = `${result.title}\n@${result.username} (${result.author})\n${resultUrl}`;
@@ -568,6 +596,9 @@ export default function DownApp() {
     );
   const removeEntry = (target: HistoryEntry) =>
     setHistory((prev) => prev.filter((e) => e.url !== target.url));
+  const clearHistory = () => {
+    if (window.confirm("Hapus semua riwayat di perangkat ini?")) setHistory([]);
+  };
 
   const exportHistory = () => {
     const payload = { app: "KiraaDown", exportedAt: new Date().toISOString(), entries: history };
@@ -631,10 +662,6 @@ export default function DownApp() {
     }
   };
 
-  const isLivePhotoClip =
-    result?.type === "images" &&
-    result.video.noWatermark &&
-    result.video.noWatermark !== result.audio;
 
   const themeButton = (extraClass = "") => (
     <button
@@ -912,7 +939,41 @@ export default function DownApp() {
               </form>
             </div>
 
-            <aside aria-label="Cara pakai" className="rounded-2xl border border-[#e2ded2] bg-white p-5 dark:border-[#262b24] dark:bg-[#141714]">
+            {result ? (
+              <aside aria-label="Ringkasan hasil" className="rounded-2xl border border-[#e2ded2] bg-white p-5 dark:border-[#262b24] dark:bg-[#141714]">
+                <p className="flex items-center gap-2 font-mono text-[11px] uppercase leading-4 tracking-[0.18em] opacity-70">
+                  <span className="inline-block h-1.5 w-1.5 animate-pulse rounded-full bg-lime-500" aria-hidden />
+                  Sumber: {result.source} · {result.type === "video" ? "Video" : "Images"}
+                </p>
+                <div className="mt-3 flex items-start gap-3">
+                  {result.cover || result.images[0] ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={result.type === "images" ? result.images[0] || result.cover : result.cover}
+                      alt="Thumbnail konten TikTok"
+                      className="h-16 w-16 shrink-0 rounded-lg object-cover"
+                    />
+                  ) : (
+                    <span className="grid h-16 w-16 shrink-0 place-items-center rounded-lg bg-black/5 dark:bg-white/5">
+                      <Music2 size={22} className="opacity-40" aria-hidden />
+                    </span>
+                  )}
+                  <div className="min-w-0 flex-1">
+                    <p className="line-clamp-2 text-sm font-bold leading-snug">{result.title || "Tanpa judul"}</p>
+                    <p className="mt-1 truncate text-xs opacity-60">
+                      {result.author}
+                      {result.username ? ` (@${result.username})` : ""}
+                    </p>
+                    <p className="mt-1.5 flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] leading-4 opacity-60">
+                      <span>Suka {compact(result.likes)}</span>
+                      <span>Komen {compact(result.comments)}</span>
+                      <span>Bagikan {compact(result.shares)}</span>
+                    </p>
+                    <p className="text-[11px] leading-4 opacity-60">Durasi {fmtDuration(result.duration)}</p>
+                  </div>
+                </div>
+              </aside>
+            ) : (<aside aria-label="Cara pakai" className="rounded-2xl border border-[#e2ded2] bg-white p-5 dark:border-[#262b24] dark:bg-[#141714]">
               <h2 className="font-mono text-[11px] uppercase leading-[16.5px] tracking-[0.16em] opacity-50">
                 Cara pakai
               </h2>
@@ -935,7 +996,7 @@ export default function DownApp() {
                 KiraaDown menampilkan keduanya bila penyedia mengembalikannya, jadi tidak ada yang
                 hilang.
               </p>
-            </aside>
+            </aside>)}
           </div>
 
           <div aria-live="polite">
@@ -966,7 +1027,225 @@ export default function DownApp() {
         </section>
 
         {/* Format (selalu tampil) */}
-        </main>
+{/* Hasil / pratinjau + unduhan */}
+        {result && (
+          <section id="hasil" className="scroll-mt-24 pt-5" aria-label="Hasil pratinjau">
+            <div
+              key={`${result.id}-${resultUrl}`}
+              className="preview-in rounded-2xl border border-[#e2ded2] bg-white p-5 dark:border-[#262b24] dark:bg-[#141714]"
+            >
+              <div className="grid items-start gap-6 lg:grid-cols-[471px_minmax(0,1fr)]">
+                {/* Kolom kiri: media */}
+                <div className="min-w-0">
+                  {result.type === "video" && result.video.noWatermark ? (
+                    <>
+                      <div className="relative aspect-[9/10] w-full overflow-hidden rounded-xl bg-black">
+                        <video
+                          ref={videoRef}
+                          key={result.video.noWatermark}
+                          src={result.video.noWatermark}
+                          poster={result.cover || undefined}
+                          controls
+                          playsInline
+                          preload="metadata"
+                          className="h-full w-full object-contain"
+                          onClick={(e) => {
+                            if (e.target === e.currentTarget) togglePlay();
+                          }}
+                          onLoadedMetadata={(e) => {
+                            const v = e.currentTarget;
+                            if (v.videoWidth) setVideoRes(`${v.videoWidth} x ${v.videoHeight}`);
+                          }}
+                          onPlay={() => setPlaying(true)}
+                          onPause={() => setPlaying(false)}
+                        />
+                      </div>
+                      <button
+                        type="button"
+                        onClick={togglePlay}
+                        className="btn-pill mt-3 inline-flex h-[38px] items-center gap-2 border border-black/20 px-4 text-sm font-semibold leading-5 transition hover:bg-black/5 dark:border-white/20 dark:hover:bg-white/10"
+                      >
+                        {playing ? <Pause size={15} aria-hidden /> : <Play size={15} aria-hidden />}
+                        {playing ? "Jeda pratinjau" : "Putar pratinjau"}
+                      </button>
+                      {videoRes && (
+                        <p className="mt-2 font-mono text-xs opacity-70">
+                          Resolusi terkirim: {videoRes}
+                        </p>
+                      )}
+                    </>
+                  ) : result.images.length > 0 ? (
+                    <>
+                      <div className="grid grid-cols-2 gap-3">
+                        {result.images.slice(0, 4).map((img, i) => (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            key={`${img}-${i}`}
+                            src={img}
+                            alt={`Foto slideshow ${i + 1}`}
+                            className="aspect-[3/4] w-full rounded-xl bg-black object-cover"
+                          />
+                        ))}
+                      </div>
+                      <p className="mt-3 rounded-xl bg-black/[0.04] p-3 text-xs leading-[19px] opacity-80 dark:bg-white/[0.06]">
+                        Slideshow foto — tidak ada video untuk diputar. Unduh foto satu per satu atau
+                        lewat ZIP.
+                      </p>
+                    </>
+                  ) : result.cover ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={result.cover}
+                      alt={result.title || "Cover"}
+                      className="aspect-[9/10] w-full rounded-xl bg-black object-cover"
+                    />
+                  ) : (
+                    <div className="grid aspect-[9/10] w-full place-items-center rounded-xl bg-black/[0.04] dark:bg-white/[0.05]">
+                      <Music2 size={44} className="opacity-30" aria-hidden />
+                    </div>
+                  )}
+                </div>
+
+                {/* Kolom kanan: siap diunduh + baris unduhan */}
+                <div className="min-w-0">
+                  <h2 className="flex items-center gap-2 text-[20px] font-bold leading-7 tracking-[-0.5px]">
+                    <CheckCircle2 size={20} className="shrink-0 text-lime-600 dark:text-lime-400" aria-hidden />
+                    Siap diunduh
+                  </h2>
+                  <p className="mt-1.5 line-clamp-2 text-sm leading-[22px] opacity-70">{result.title}</p>
+                  <button
+                    type="button"
+                    onClick={() => void copyInfo()}
+                    className="btn-pill mt-2.5 inline-flex h-[30px] items-center gap-1.5 border border-black/20 px-3.5 text-xs font-semibold leading-4 transition hover:bg-black/5 dark:border-white/20 dark:hover:bg-white/10"
+                  >
+                    <Copy size={13} aria-hidden /> Salin info
+                  </button>
+
+                  {result.type === "video" ? (
+                    <div className="mt-4 space-y-2">
+                      <DownloadRow
+                        icon={<Film size={17} aria-hidden />}
+                        title="Video tanpa watermark"
+                        desc="MP4. Prioritas utama."
+                        disabled={!result.video.noWatermark}
+                        busy={busy === "nowm"}
+                        delay={0}
+                        onClick={() => void handleDownload(result.video.noWatermark, "kiraadown-tanpa-watermark.mp4", "nowm")}
+                      />
+                      <DownloadRow
+                        icon={<BadgeCheck size={17} aria-hidden />}
+                        title="Video dengan watermark"
+                        desc="MP4 versi watermark resmi."
+                        disabled={!result.video.watermark}
+                        busy={busy === "wm"}
+                        delay={70}
+                        onClick={() => void handleDownload(result.video.watermark, "kiraadown-watermark.mp4", "wm")}
+                      />
+                      {result.hdRequested && (
+                        <DownloadRow
+                          icon={<MonitorPlay size={17} aria-hidden />}
+                          title="Video HD"
+                          desc={result.video.hd ? "MP4 resolusi tertinggi bila tersedia." : "Varian HD tidak tersedia untuk link ini."}
+                          disabled={!result.video.hd}
+                          busy={busy === "hd"}
+                          delay={140}
+                          onClick={() => void handleDownload(result.video.hd, "kiraadown-hd.mp4", "hd")}
+                        />
+                      )}
+                      <DownloadRow
+                        icon={<Music size={17} aria-hidden />}
+                        title="Audio MP3"
+                        desc="Suara latar konten."
+                        disabled={!result.audio}
+                        busy={busy === "audio"}
+                        delay={210}
+                        onClick={() => void handleDownload(result.audio, "kiraadown-audio.mp3", "audio")}
+                      />
+                    </div>
+                  ) : (
+                    <>
+                      <div className="mt-5 flex items-center justify-between gap-3">
+                        <p className="flex items-center gap-2 text-sm font-semibold">
+                          <ImageIcon size={16} aria-hidden /> {result.images.length} foto slideshow
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => void downloadZip()}
+                          disabled={busy === "zip" || result.images.length === 0}
+                          className="btn-pill inline-flex h-9 shrink-0 items-center gap-1.5 bg-lime-500 px-3.5 text-xs font-bold text-lime-950 transition hover:bg-lime-400 disabled:opacity-50"
+                        >
+                          {busy === "zip" ? (
+                            <Loader2 size={14} className="animate-spin" aria-hidden />
+                          ) : (
+                            <Download size={14} aria-hidden />
+                          )}
+                          Unduh semua ZIP
+                        </button>
+                      </div>
+                      <div className="mt-3 grid grid-cols-3 gap-2">
+                        {result.images.map((img, i) => (
+                          <button
+                            key={`${img}-${i}`}
+                            type="button"
+                            disabled={busy === `foto-${i}`}
+                            onClick={() => void handleDownload(img, `kiraadown-foto-${i + 1}.jpg`, `foto-${i}`)}
+                            aria-label={`Unduh foto ${i + 1}`}
+                            className="group preview-row relative overflow-hidden rounded-lg disabled:opacity-60"
+                            style={{ animationDelay: `${i * 40}ms` }}
+                          >
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                              src={img}
+                              alt={`Foto ${i + 1}`}
+                              className="aspect-[3/4] w-full object-cover transition duration-300 group-hover:scale-105"
+                            />
+                            <span className="absolute inset-x-0 bottom-0 flex items-center justify-center gap-1 bg-black/55 py-1.5 text-[10px] font-bold text-white opacity-0 transition group-hover:opacity-100">
+                              <Download size={11} aria-hidden /> Foto {i + 1}
+                            </span>
+                          </button>
+                        ))}
+                      </div>
+                      {result.video.noWatermark && (
+                        <p className="mt-3 flex items-start gap-2 text-xs leading-[19px] opacity-70">
+                          <Info size={14} className="mt-0.5 shrink-0 text-lime-600 dark:text-lime-400" aria-hidden />
+                          Slideshow ini juga punya pasangan video dan audio. Unduh di bawah bila perlu.
+                        </p>
+                      )}
+                      <div className="mt-3 space-y-2">
+                        {result.video.noWatermark && (
+                          <DownloadRow
+                            icon={<FileVideo size={17} aria-hidden />}
+                            title="Klip video slideshow"
+                            desc="Versi gerak dari slideshow."
+                            disabled={busy === "live"}
+                            busy={busy === "live"}
+                            delay={0}
+                            onClick={() => void handleDownload(result.video.noWatermark, "kiraadown-slideshow.mp4", "live")}
+                          />
+                        )}
+                        <DownloadRow
+                          icon={<Music size={17} aria-hidden />}
+                          title="Audio MP3"
+                          desc="Suara latar slideshow."
+                          disabled={!result.audio}
+                          busy={busy === "audio"}
+                          delay={70}
+                          onClick={() => void handleDownload(result.audio, "kiraadown-audio.mp3", "audio")}
+                        />
+                      </div>
+                    </>
+                  )}
+                  <p className="mt-4 text-xs leading-[19px] opacity-60">
+                    File disalurkan lewat proxy KiraaDown agar tombol unduh bekerja di semua browser.
+                    KiraaDown tidak menyimpan file di server.
+                  </p>
+                </div>
+              </div>
+            </div>
+          </section>
+        )}
+
+                </main>
         <section aria-label="Format unduhan" className="border-t border-black/10 dark:border-white/10">
           <div className="mx-auto grid w-full max-w-6xl items-start gap-6 px-4 py-10 lg:py-[53px] lg:grid-cols-[0.82fr_minmax(0,1fr)]">
             <div>
@@ -991,258 +1270,21 @@ export default function DownApp() {
         </section>
         <main className="mx-auto w-full max-w-6xl flex-1 px-4">
 
-        {/* Hasil / pratinjau + unduhan */}
-        {result && (
-          <section id="hasil" className="scroll-mt-24 py-10" aria-label="Hasil pratinjau">
-            <div className="overflow-hidden rounded-2xl border border-[#e2ded2] bg-white dark:border-[#262b24] dark:bg-[#141714]">
-              <div className="grid md:grid-cols-[320px_1fr]">
-                <div className="p-4">
-                  {result.type === "video" && result.video.noWatermark ? (
-                    <>
-                      <video
-                        key={result.video.noWatermark}
-                        src={result.video.noWatermark}
-                        poster={result.cover || undefined}
-                        controls
-                        playsInline
-                        preload="metadata"
-                        className="aspect-[3/4] w-full rounded-2xl bg-black object-cover"
-                        onLoadedMetadata={(e) => {
-                          const v = e.currentTarget;
-                          if (v.videoWidth) setVideoRes(`${v.videoWidth}×${v.videoHeight}`);
-                        }}
-                      />
-                      {videoRes && (
-                        <p className="mt-2 font-mono text-[11px] text-neutral-500 dark:text-neutral-400">
-                          Resolusi terkirim: {videoRes}
-                        </p>
-                      )}
-                    </>
-                  ) : result.images.length > 0 ? (
-                    <>
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={result.images[previewIdx] || result.cover}
-                        alt={result.title || "Foto slideshow"}
-                        className="aspect-[3/4] w-full rounded-2xl bg-black object-cover"
-                      />
-                      <div className="no-scrollbar mt-2 flex gap-2 overflow-x-auto pb-1">
-                        {result.images.map((img, i) => (
-                          <button
-                            key={`${img}-${i}`}
-                            type="button"
-                            onClick={() => setPreviewIdx(i)}
-                            aria-label={`Foto ${i + 1}`}
-                            className={`shrink-0 overflow-hidden rounded-lg ring-2 ring-offset-1 ring-offset-transparent transition ${
-                              i === previewIdx ? "ring-lime-500" : "ring-transparent opacity-70 hover:opacity-100"
-                            }`}
-                          >
-                            {/* eslint-disable-next-line @next/next/no-img-element */}
-                            <img src={img} alt="" className="h-14 w-11 object-cover" />
-                          </button>
-                        ))}
-                      </div>
-                    </>
-                  ) : result.cover ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={result.cover}
-                      alt={result.title || "Cover"}
-                      className="aspect-[3/4] w-full rounded-2xl bg-black object-cover"
-                    />
-                  ) : (
-                    <div className="grid aspect-[3/4] w-full place-items-center rounded-2xl bg-black/5 dark:bg-white/5">
-                      <Music2 size={40} className="opacity-30" aria-hidden />
-                    </div>
-                  )}
-                </div>
-
-                <div className="min-w-0 p-4 pl-0 pr-4 md:p-6 md:pl-0">
-                  <h2 className="break-words text-xl font-bold leading-snug tracking-tight">
-                    {result.title || "Tanpa judul"}
-                  </h2>
-                  <div className="mt-3 flex flex-wrap items-center gap-3">
-                    {result.avatar && (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
-                        src={result.avatar}
-                        alt=""
-                        className="h-10 w-10 rounded-full object-cover"
-                      />
-                    )}
-                    <div className="min-w-0 leading-tight">
-                      <p className="truncate font-semibold">{result.author}</p>
-                      {result.username && (
-                        <a
-                          href={`https://www.tiktok.com/@${result.username}`}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="text-sm text-neutral-500 underline-offset-2 hover:underline dark:text-neutral-400"
-                        >
-                          @{result.username}
-                        </a>
-                      )}
-                    </div>
-                    <span className="ml-auto rounded-full border border-black/10 px-2.5 py-1 font-mono text-[11px] uppercase tracking-wider text-neutral-500 dark:border-white/15 dark:text-neutral-400">
-                      {result.source}
-                      {result.hdRequested ? " · HD" : ""}
-                    </span>
-                  </div>
-
-                  <dl className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-sm text-neutral-600 dark:text-neutral-300">
-                    <span className="inline-flex items-center gap-1.5">
-                      <Heart size={15} aria-hidden /> {compact(result.likes)}
-                    </span>
-                    <span className="inline-flex items-center gap-1.5">
-                      <MessageCircle size={15} aria-hidden /> {compact(result.comments)}
-                    </span>
-                    <span className="inline-flex items-center gap-1.5">
-                      <Share2 size={15} aria-hidden /> {compact(result.shares)}
-                    </span>
-                    {result.duration > 0 && (
-                      <span className="inline-flex items-center gap-1.5">
-                        <Clock size={15} aria-hidden /> {result.duration} dtk
-                      </span>
-                    )}
-                    {result.createdAt && <span>{fmtDate(result.createdAt)}</span>}
-                  </dl>
-
-                  <button
-                    type="button"
-                    onClick={() => void copyInfo()}
-                    className="btn-pill mt-5 inline-flex items-center gap-1.5 border border-black/15 bg-white/60 px-4 py-2 text-sm font-medium transition hover:bg-black/5 dark:border-white/20 dark:bg-white/5 dark:hover:bg-white/10"
-                  >
-                    <Copy size={15} aria-hidden /> Salin info
-                  </button>
-
-                  {/* Grid unduhan */}
-                  <h3 className="mt-7 text-base font-bold tracking-tight">Satu link, semua format.</h3>
-                  <p className="mt-1 text-sm text-neutral-500 dark:text-neutral-400">
-                    Semua tombol unduh muncul setelah link berhasil dibaca, jadi kamu tidak perlu
-                    menebak.
-                  </p>
-
-                  {result.type === "video" ? (
-                    <div className="no-scrollbar -mx-4 mt-4 flex snap-x gap-3 overflow-x-auto px-4 pb-2 md:mx-0 md:px-0">
-                      <DownloadCard
-                        icon={<Sparkles size={20} aria-hidden />}
-                        title="MP4 tanpa watermark"
-                        desc="Bersih, siap repost dengan izin."
-                        disabled={!result.video.noWatermark || busy === "nowm"}
-                        busy={busy === "nowm"}
-                        onClick={() =>
-                          void handleDownload(result.video.noWatermark, "kiraadown-tanpa-watermark.mp4", "nowm")
-                        }
-                      />
-                      <DownloadCard
-                        icon={<Flag size={20} aria-hidden />}
-                        title="MP4 watermark"
-                        desc="Cadangan bila versi bersih gagal."
-                        disabled={!result.video.watermark || busy === "wm"}
-                        busy={busy === "wm"}
-                        onClick={() =>
-                          void handleDownload(result.video.watermark, "kiraadown-watermark.mp4", "wm")
-                        }
-                      />
-                      <DownloadCard
-                        icon={<MonitorPlay size={20} aria-hidden />}
-                        title="MP4 HD"
-                        desc={result.video.hd ? "Resolusi tertinggi bila tersedia." : "Tidak tersedia untuk link ini — aktifkan HD lalu Ambil ulang."}
-                        disabled={!result.video.hd || busy === "hd"}
-                        busy={busy === "hd"}
-                        onClick={() => void handleDownload(result.video.hd, "kiraadown-hd.mp4", "hd")}
-                      />
-                      <DownloadCard
-                        icon={<Music size={20} aria-hidden />}
-                        title="MP3 audio"
-                        desc="Suara untuk nada dering atau edit."
-                        disabled={!result.audio || busy === "audio"}
-                        busy={busy === "audio"}
-                        onClick={() => void handleDownload(result.audio, "kiraadown-audio.mp3", "audio")}
-                      />
-                    </div>
-                  ) : (
-                    <>
-                      <div className="no-scrollbar -mx-4 mt-4 flex snap-x gap-3 overflow-x-auto px-4 pb-2 md:mx-0 md:px-0">
-                        <DownloadCard
-                          icon={<ImageIcon size={20} aria-hidden />}
-                          title={`Foto satuan (${result.images.length})`}
-                          desc="Tiap frame slideshow, di bawah ini."
-                          disabled={result.images.length === 0}
-                          onClick={() => document.getElementById("foto-satuan")?.scrollIntoView({ behavior: "smooth" })}
-                        />
-                        <DownloadCard
-                          icon={<Archive size={20} aria-hidden />}
-                          title="ZIP semua foto"
-                          desc="Dibuat di browser, hemat server."
-                          disabled={busy === "zip" || result.images.length === 0}
-                          busy={busy === "zip"}
-                          onClick={() => void downloadZip()}
-                        />
-                        {isLivePhotoClip && (
-                          <DownloadCard
-                            icon={<FileVideo size={20} aria-hidden />}
-                            title="Klip Live Photo"
-                            desc="Klip gerak pasangan foto ini."
-                            disabled={busy === "live" || !result.video.noWatermark}
-                            busy={busy === "live"}
-                            onClick={() =>
-                              void handleDownload(result.video.noWatermark, "kiraadown-live-photo.mp4", "live")
-                            }
-                          />
-                        )}
-                        <DownloadCard
-                          icon={<Music size={20} aria-hidden />}
-                          title="MP3 audio"
-                          desc="Suara untuk nada dering atau edit."
-                          disabled={!result.audio || busy === "audio"}
-                          busy={busy === "audio"}
-                          onClick={() => void handleDownload(result.audio, "kiraadown-audio.mp3", "audio")}
-                        />
-                      </div>
-                      <div id="foto-satuan" className="mt-4 scroll-mt-28">
-                        <p className="text-sm font-semibold">Foto satuan</p>
-                        <div className="mt-2 flex flex-wrap gap-2">
-                          {result.images.map((img, i) => (
-                            <button
-                              key={`${img}-${i}`}
-                              type="button"
-                              disabled={busy === `foto-${i}`}
-                              onClick={() =>
-                                void handleDownload(img, `kiraadown-foto-${i + 1}.jpg`, `foto-${i}`)
-                              }
-                              className="btn-pill inline-flex items-center gap-1.5 border border-black/15 bg-white/60 px-3 py-1.5 text-sm font-medium transition hover:bg-black/5 disabled:opacity-50 dark:border-white/20 dark:bg-white/5 dark:hover:bg-white/10"
-                            >
-                              {busy === `foto-${i}` ? (
-                                <Loader2 size={14} className="animate-spin" aria-hidden />
-                              ) : (
-                                <ImageIcon size={14} aria-hidden />
-                              )}
-                              Foto {i + 1}
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-                    </>
-                  )}
-                  {!result.video.noWatermark && !result.audio && result.type === "video" && (
-                    <p className="mt-3 text-sm text-neutral-500 dark:text-neutral-400">
-                      Penyedia tidak mengembalikan link unduhan untuk konten ini. Coba lagi atau
-                      gunakan URL lain.
-                    </p>
-                  )}
-                </div>
-              </div>
-            </div>
-          </section>
-        )}
-
         <div className="grid items-start gap-10 pb-[41px] pt-7 lg:grid-cols-[1.22fr_minmax(0,1fr)] lg:gap-8 lg:pb-0">
         {/* Riwayat */}
         <section id="riwayat" className="scroll-mt-24" aria-label="Riwayat perangkat">
           <div className="flex items-center justify-between gap-3">
             <h2 className="max-w-[180px] shrink-0 text-2xl font-bold leading-8 tracking-[-0.6px] lg:max-w-none">Riwayat perangkat</h2>
             <div className="flex shrink-0 gap-2">
+              {history.length > 0 && (
+                <button
+                  type="button"
+                  onClick={clearHistory}
+                  className="btn-pill inline-flex h-[30px] items-center gap-1.5 border border-black/20 px-3.5 text-xs font-semibold leading-4 transition hover:bg-red-500/10 hover:text-red-600 dark:border-white/20 dark:hover:text-red-400"
+                >
+                  <Trash2 size={13} aria-hidden /> Hapus semua
+                </button>
+              )}
               <button
                 type="button"
                 onClick={exportHistory}
@@ -1304,73 +1346,72 @@ export default function DownApp() {
                 : "Tidak ada riwayat yang cocok dengan pencarian kamu."}
             </p>
           ) : (
-            <ul className="mt-5 grid gap-3 md:grid-cols-2">
-              {filtered.map((e) => (
+            <ul className="mt-4 space-y-2">
+{filtered.map((e) => (
                 <li
                   key={e.url}
-                  className="flex min-w-0 gap-3 overflow-hidden rounded-2xl border border-[#e2ded2] bg-white p-3 dark:border-[#262b24] dark:bg-[#141714]"
+                  className="preview-row flex min-w-0 items-center gap-3 rounded-xl border border-[#e2ded2] bg-white px-3 py-2 dark:border-[#262b24] dark:bg-[#141714]"
                 >
                   {e.cover ? (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={e.cover}
-                      alt=""
-                      className="h-20 w-14 shrink-0 rounded-xl object-cover"
-                    />
+                    <img src={e.cover} alt="" className="h-10 w-10 shrink-0 rounded-lg object-cover" />
                   ) : (
-                    <div className="grid h-20 w-14 shrink-0 place-items-center rounded-xl bg-black/5 dark:bg-white/5">
-                      <Music2 size={20} className="opacity-30" aria-hidden />
-                    </div>
+                    <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-black/5 dark:bg-white/5">
+                      <Music2 size={16} className="opacity-40" aria-hidden />
+                    </span>
                   )}
                   <div className="min-w-0 flex-1">
-                    <p className="line-clamp-2 break-words text-sm font-semibold leading-snug">
-                      {e.title || "Tanpa judul"}
-                    </p>
-                    <p className="mt-0.5 truncate text-xs text-neutral-500 dark:text-neutral-400">
-                      {e.author}
-                      {e.username ? ` · @${e.username}` : ""} · {fmtDate(e.savedAt)}
+                    <p className="truncate text-sm font-semibold leading-5">{e.title || "Tanpa judul"}</p>
+                    <p className="truncate text-[11px] leading-4 opacity-60">
+                      {e.author} · {fmtDateTime(e.savedAt)}
                       {e.pinned ? " · Disematkan" : ""}
                     </p>
-                    <div className="mt-2 flex flex-wrap gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => void openEntry(e)}
-                        className="btn-pill inline-flex items-center gap-1.5 bg-lime-500 px-3 py-1.5 text-xs font-bold text-lime-950 transition hover:bg-lime-400"
-                      >
-                        <FolderOpen size={13} aria-hidden /> Buka
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => void lightningEntry(e)}
-                        title="Unduh langsung dari cache sesi (tanpa resolve ulang)"
-                        className="btn-pill inline-flex items-center gap-1.5 border border-black/15 bg-white/60 px-3 py-1.5 text-xs font-medium transition hover:bg-black/5 dark:border-white/20 dark:bg-white/5 dark:hover:bg-white/10"
-                      >
-                        <Zap size={13} aria-hidden /> Langsung
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => togglePin(e)}
-                        aria-pressed={e.pinned}
-                        title={e.pinned ? "Lepas pin" : "Sematkan di atas"}
-                        className="btn-pill inline-flex items-center gap-1.5 border border-black/15 bg-white/60 px-3 py-1.5 text-xs font-medium transition hover:bg-black/5 dark:border-white/20 dark:bg-white/5 dark:hover:bg-white/10"
-                      >
-                        {e.pinned ? <PinOff size={13} aria-hidden /> : <Pin size={13} aria-hidden />}
-                        {e.pinned ? "Lepas" : "Pin"}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => removeEntry(e)}
-                        aria-label={`Hapus ${e.title}`}
-                        title="Hapus dari riwayat"
-                        className="btn-pill inline-flex items-center px-2.5 py-1.5 text-xs font-medium text-red-600 transition hover:bg-red-500/10 dark:text-red-400"
-                      >
-                        <Trash2 size={13} aria-hidden />
-                      </button>
-                    </div>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => togglePin(e)}
+                      aria-pressed={e.pinned}
+                      aria-label={e.pinned ? "Lepas pin" : "Sematkan di atas"}
+                      title={e.pinned ? "Lepas pin" : "Sematkan di atas"}
+                      className="grid h-8 w-8 place-items-center rounded-full transition hover:bg-black/5 dark:hover:bg-white/10"
+                    >
+                      <Pin
+                        size={15}
+                        aria-hidden
+                        fill={e.pinned ? "currentColor" : "none"}
+                        className={e.pinned ? "text-lime-600 dark:text-lime-400" : "opacity-70"}
+                      />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void lightningEntry(e)}
+                      title="Unduh langsung dari cache sesi (tanpa resolve ulang)"
+                      aria-label="Unduh langsung"
+                      className="grid h-8 w-8 place-items-center rounded-full transition hover:bg-black/5 dark:hover:bg-white/10"
+                    >
+                      <Zap size={15} aria-hidden className="opacity-80" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void openEntry(e)}
+                      className="btn-pill inline-flex h-[30px] items-center bg-lime-500 px-3.5 text-xs font-bold text-lime-950 transition hover:bg-lime-400"
+                    >
+                      Buka
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => removeEntry(e)}
+                      aria-label={`Hapus ${e.title}`}
+                      title="Hapus dari riwayat"
+                      className="grid h-8 w-8 place-items-center rounded-full text-red-500/80 transition hover:bg-red-500/10 dark:text-red-400/80"
+                    >
+                      <Trash2 size={15} aria-hidden />
+                    </button>
                   </div>
                 </li>
               ))}
-            </ul>
+                        </ul>
           )}
         </section>
 
@@ -1467,12 +1508,13 @@ export default function DownApp() {
   );
 }
 
-function DownloadCard({
+function DownloadRow({
   icon,
   title,
   desc,
   disabled,
   busy,
+  delay = 0,
   onClick,
 }: {
   icon: React.ReactNode;
@@ -1480,30 +1522,32 @@ function DownloadCard({
   desc: string;
   disabled?: boolean;
   busy?: boolean;
+  delay?: number;
   onClick: () => void;
 }) {
   return (
-    <div className="w-[208px] shrink-0 snap-start rounded-2xl border border-[#e2ded2] bg-white p-4 dark:border-[#262b24] dark:bg-[#141714]">
-      <span className="grid h-10 w-10 place-items-center rounded-xl bg-lime-500/20 text-lime-700 dark:text-lime-300">
+    <button
+      type="button"
+      disabled={disabled || busy}
+      onClick={onClick}
+      style={{ animationDelay: `${delay}ms` }}
+      className="preview-row group flex w-full items-center gap-3 rounded-xl border border-[#e2ded2] px-3 py-3 text-left transition hover:border-lime-500/60 hover:bg-lime-500/5 disabled:cursor-not-allowed disabled:opacity-45 dark:border-[#262b24] dark:hover:bg-lime-400/5"
+    >
+      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[10px] bg-lime-500/15 text-lime-700 transition group-hover:bg-lime-500 group-hover:text-lime-950 dark:text-lime-300">
         {icon}
       </span>
-      <p className="mt-3 font-bold tracking-tight">{title}</p>
-      <p className="mt-1 min-h-10 text-sm leading-relaxed text-neutral-500 dark:text-neutral-400">
-        {desc}
-      </p>
-      <button
-        type="button"
-        disabled={disabled}
-        onClick={onClick}
-        className="btn-pill mt-3 inline-flex w-full items-center justify-center gap-1.5 bg-lime-500 px-4 py-2.5 text-sm font-bold text-lime-950 transition hover:bg-lime-400 disabled:cursor-not-allowed disabled:opacity-40"
-      >
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-sm font-bold">{title}</span>
+        <span className="block truncate text-xs opacity-60">{desc}</span>
+      </span>
+      <span className="btn-pill inline-flex h-7 shrink-0 items-center gap-1 bg-lime-500 px-3.5 text-xs font-bold text-lime-950 transition group-hover:bg-lime-400">
         {busy ? (
-          <Loader2 size={15} className="animate-spin" aria-hidden />
+          <Loader2 size={12} className="animate-spin" aria-hidden />
         ) : (
-          <Download size={15} aria-hidden />
+          <Download size={12} aria-hidden />
         )}
-        {busy ? "Menyiapkan…" : "Unduh"}
-      </button>
-    </div>
+        {busy ? "Menyiapkan" : "Unduh"}
+      </span>
+    </button>
   );
 }

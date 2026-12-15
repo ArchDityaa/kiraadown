@@ -119,3 +119,18 @@ body {
   background-position: center;
   background-repeat: no-repeat;
 }
+
+/* Animasi masuk panel pratinjau + baris unduhannya */
+@keyframes preview-in {
+  from { opacity: 0; transform: translateY(14px) scale(0.995); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes preview-row {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+.preview-in { animation: preview-in 0.55s cubic-bezier(0.22, 0.9, 0.3, 1) both; }
+.preview-row { animation: preview-row 0.45s ease both; }
+@media (prefers-reduced-motion: reduce) {
+  .preview-in, .preview-row { animation: none !important; }
+}
