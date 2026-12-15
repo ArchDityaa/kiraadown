@@ -4,3 +4,4 @@ node_modules/
 replica/screens/
 *.tsbuildinfo
 next-env.d.ts
+.vercel
