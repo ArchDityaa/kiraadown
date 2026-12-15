@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import JSZip from "jszip";
 import {
   Archive,
@@ -200,6 +201,8 @@ export default function DownApp() {
   const [histLoaded, setHistLoaded] = useState(false);
   const [query, setQuery] = useState("");
   const [openFaq, setOpenFaq] = useState<number | null>(null);
+  const [ringOn, setRingOn] = useState(false);
+  const themeBusy = useRef(false);
   const lastResolveAt = useRef(0);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -267,15 +270,73 @@ export default function DownApp() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const toggleTheme = () => {
+  /**
+   * Ganti tema dengan animasi: reveal melingkar dari tombol tema
+   * (View Transitions API) bila tersedia, fallback fade warna.
+   * prefers-reduced-motion -> langsung tanpa animasi.
+   */
+  const toggleTheme = async (e: React.MouseEvent<HTMLButtonElement>) => {
+    if (themeBusy.current) return;
     const next = !isDark;
-    setIsDark(next);
-    document.documentElement.classList.toggle("dark", next);
+    const apply = () => {
+      setIsDark(next);
+      document.documentElement.classList.toggle("dark", next);
+      try {
+        localStorage.setItem(THEME_KEY, next ? "dark" : "light");
+        window.dispatchEvent(new Event("kiraadown-theme-change"));
+      } catch {
+        /* abaikan */
+      }
+    };
+    setRingOn(true);
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      apply();
+      return;
+    }
+    themeBusy.current = true;
     try {
-      localStorage.setItem(THEME_KEY, next ? "dark" : "light");
-      window.dispatchEvent(new Event("kiraadown-theme-change"));
+      const doc = document as Document & {
+        startViewTransition?: (cb: () => void) => {
+          ready: Promise<void>;
+          finished: Promise<void>;
+        };
+      };
+      if (typeof doc.startViewTransition === "function") {
+        const rect = e.currentTarget.getBoundingClientRect();
+        const x = rect.left + rect.width / 2;
+        const y = rect.top + rect.height / 2;
+        const r = Math.hypot(
+          Math.max(x, window.innerWidth - x),
+          Math.max(y, window.innerHeight - y),
+        );
+        const vt = doc.startViewTransition(() => flushSync(apply));
+        await vt.ready;
+        document.documentElement.animate(
+          {
+            clipPath: [
+              `circle(0px at ${x}px ${y}px)`,
+              `circle(${r}px at ${x}px ${y}px)`,
+            ],
+          },
+          {
+            duration: 700,
+            easing: "cubic-bezier(0.4, 0, 0.2, 1)",
+            pseudoElement: "::view-transition-new(root)",
+          } as KeyframeAnimationOptions,
+        );
+        await vt.finished.catch(() => undefined);
+      } else {
+        document.documentElement.classList.add("theme-fade-anim");
+        apply();
+        setTimeout(
+          () => document.documentElement.classList.remove("theme-fade-anim"),
+          650,
+        );
+      }
     } catch {
-      /* abaikan */
+      apply();
+    } finally {
+      themeBusy.current = false;
     }
   };
 
@@ -578,23 +639,30 @@ export default function DownApp() {
   const themeButton = (extraClass = "") => (
     <button
       type="button"
-      onClick={toggleTheme}
+      onClick={(e) => void toggleTheme(e)}
       aria-label={isDark ? "Ganti ke tema terang" : "Ganti ke tema gelap"}
       title={isDark ? "Tema terang" : "Tema gelap"}
-      className={`relative grid h-10 w-10 place-items-center rounded-full border border-black/15 transition hover:bg-black/5 dark:border-white/20 dark:hover:bg-white/10 ${extraClass}`}
+      className={`relative grid h-10 w-10 place-items-center rounded-full border border-black/15 transition hover:scale-105 hover:bg-black/5 active:scale-90 dark:border-white/20 dark:hover:bg-white/10 ${extraClass}`}
     >
+      {ringOn && (
+        <span
+          aria-hidden
+          onAnimationEnd={() => setRingOn(false)}
+          className="theme-ring pointer-events-none absolute inset-0 rounded-full border-2 border-lime-500"
+        />
+      )}
       <Sun
         size={18}
         aria-hidden
-        className={`absolute transition-all duration-300 ${
-          isDark ? "rotate-0 scale-100 opacity-100" : "rotate-90 scale-75 opacity-0"
+        className={`absolute transition-all duration-500 [transition-timing-function:cubic-bezier(0.34,1.56,0.64,1)] ${
+          isDark ? "rotate-0 scale-100 opacity-100" : "rotate-180 scale-75 opacity-0"
         }`}
       />
       <Moon
         size={18}
         aria-hidden
-        className={`absolute transition-all duration-300 ${
-          isDark ? "-rotate-90 scale-75 opacity-0" : "rotate-0 scale-100 opacity-100"
+        className={`absolute transition-all duration-500 [transition-timing-function:cubic-bezier(0.34,1.56,0.64,1)] ${
+          isDark ? "-rotate-180 scale-75 opacity-0" : "rotate-0 scale-100 opacity-100"
         }`}
       />
     </button>
