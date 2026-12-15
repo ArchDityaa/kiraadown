@@ -66,7 +66,7 @@ export default function RootLayout({
       className={`${GeistSans.variable} ${GeistMono.variable} h-full antialiased`}
       suppressHydrationWarning
     >
-      <body className="min-h-full bg-[#f2f0e8] text-neutral-900 dark:bg-[#0d0f0c] dark:text-neutral-50 font-sans">
+      <body className="min-h-full bg-[#f2f0e8] text-[#101210] dark:bg-[#0d0f0c] dark:text-[#eef2e4] font-sans">
         <Script id="kiraadown-theme-init" strategy="beforeInteractive">
           {themeInit}
         </Script>

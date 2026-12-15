@@ -694,6 +694,7 @@ export default function DownApp() {
           </nav>
 
           <div className="flex items-center gap-2 md:hidden">
+            {themeButton()}
             <button
               type="button"
               onClick={focusForm}
@@ -701,7 +702,7 @@ export default function DownApp() {
             >
               <Download size={14} aria-hidden /> Mulai
             </button>
-            {themeButton()}
+            
             <button
               type="button"
               aria-label={menuOpen ? "Tutup menu" : "Buka menu"}
@@ -766,27 +767,27 @@ export default function DownApp() {
         )}
       </header>
 
-      <main className="mx-auto w-full max-w-6xl flex-1 px-4">
+      <main className="mx-auto w-full max-w-6xl px-4">
         {/* Hero / Unduh */}
-        <section id="unduh" className="scroll-mt-24 pb-10 pt-12 md:pt-16">
-          <div className="grid items-start gap-10 lg:grid-cols-2">
+        <section id="unduh" className="scroll-mt-24 pb-8 pt-[41px] md:pt-[57px]">
+          <div className="grid items-start gap-10 lg:grid-cols-[1.355fr_minmax(0,1fr)] lg:gap-8">
             <div>
-              <p className="font-mono text-[11px] uppercase tracking-[0.22em] text-lime-700 dark:text-lime-400">
+              <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-lime-700 dark:text-lime-400">
                 Downloader TikTok gratis
               </p>
-              <h1 className="mt-4 text-4xl font-bold leading-[1.05] tracking-tight md:text-5xl">
+              <h1 className="mt-3 text-4xl font-bold leading-[1.02] tracking-[-1.8px] md:text-[60px] md:leading-[61px] md:tracking-[-3px]">
                 Tempel link, <em className="font-semibold">pratinjau,</em> unduh.
               </h1>
-              <p className="mt-4 max-w-xl text-base leading-relaxed text-neutral-600 dark:text-neutral-300">
+              <p className="mt-4 max-w-[552px] text-base leading-[26px] text-[#101210]/70 dark:text-[#eef2e4]/75">
                 Video tanpa watermark, slideshow foto, dan audio MP3. Riwayat hanya tersimpan di
                 perangkat kamu. Tidak ada akun, tidak ada biaya.
               </p>
 
-              <form onSubmit={onSubmit} className="mt-6 max-w-xl">
-                <label htmlFor="tiktok-url" className="text-sm font-semibold">
+              <form onSubmit={onSubmit} className="mt-6">
+                <label htmlFor="tiktok-url" className="text-sm font-semibold leading-5">
                   Link TikTok
                 </label>
-                <div className="mt-2 flex flex-col gap-2 sm:flex-row sm:items-center">
+                <div className="mt-1 flex flex-col gap-2 sm:flex-row sm:items-center">
                   <div className="relative min-w-0 flex-1">
                     <Link2 size={16} aria-hidden className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-neutral-400" />
                     <input
@@ -799,21 +800,21 @@ export default function DownApp() {
                       value={url}
                       onChange={(e) => setUrl(e.target.value)}
                       onFocus={() => void tryClipboard(false)}
-                      className="w-full rounded-2xl border border-black/15 bg-white/70 py-3 pl-10 pr-4 outline-none transition placeholder:text-neutral-400 focus:border-lime-600 focus:ring-2 focus:ring-lime-500/40 dark:border-white/20 dark:bg-white/5 dark:focus:border-lime-400"
+                      className="h-[53px] w-full rounded-[12px] border border-black/15 bg-white py-[14px] pl-10 pr-4 text-[15px] leading-[22.5px] outline-none transition placeholder:text-[#101210]/40 focus:border-lime-600 focus:ring-2 focus:ring-lime-500/40 dark:border-white/15 dark:bg-[#141714] dark:text-[#eef2e4] dark:placeholder:text-[#eef2e4]/40 dark:focus:border-lime-400"
                     />
                   </div>
                   <div className="flex shrink-0 gap-2">
                     <button
                       type="button"
                       onClick={() => void tryClipboard(true)}
-                      className="btn-pill inline-flex items-center gap-1.5 border border-black/15 bg-white/60 px-4 py-3 text-sm font-medium transition hover:bg-black/5 dark:border-white/20 dark:bg-white/5 dark:hover:bg-white/10"
+                      className="btn-pill inline-flex h-[46px] lg:h-[53px] items-center gap-1.5 border border-black/20 bg-transparent px-4 text-sm font-semibold leading-5 transition hover:bg-black/5 dark:border-white/20 dark:hover:bg-white/10"
                     >
                       <ClipboardPaste size={15} aria-hidden /> Tempel
                     </button>
                     <button
                       type="submit"
                       disabled={loading}
-                      className="btn-pill inline-flex items-center justify-center gap-1.5 bg-lime-500 px-5 py-3 text-sm font-bold text-lime-950 transition hover:bg-lime-400 disabled:cursor-not-allowed disabled:opacity-50"
+                      className="btn-pill inline-flex h-[46px] lg:h-[53px] items-center justify-center gap-1.5 bg-lime-500 px-6 text-sm font-bold leading-5 text-lime-950 transition hover:bg-lime-400 disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       {loading ? (
                         <>
@@ -827,41 +828,41 @@ export default function DownApp() {
                     </button>
                   </div>
                 </div>
-                <p className="mt-2.5 text-xs leading-relaxed text-neutral-500 dark:text-neutral-400">
+                <p className="mt-[7px] text-xs leading-4 text-[#101210]/60 dark:text-[#eef2e4]/60">
                   Mendukung tiktok.com, vm.tiktok.com, vt.tiktok.com, dan m.tiktok.com. Salin link lewat
                   tombol Bagikan di aplikasi TikTok.
                 </p>
-                <label className="mt-3 flex w-fit cursor-pointer items-center gap-2.5 text-sm text-neutral-700 dark:text-neutral-200">
+                <label className="mt-3 flex w-fit cursor-pointer items-center gap-2 text-sm">
                   <input
                     type="checkbox"
                     checked={hd}
                     onChange={(e) => setHd(e.target.checked)}
-                    className="h-4 w-4 rounded accent-lime-500"
+                    className="cbx h-4 w-4 shrink-0 appearance-none rounded-[4px] border border-black/30 bg-transparent transition checked:border-lime-500 checked:bg-lime-500 dark:border-white/30"
                   />
                   Minta kualitas HD bila tersedia
                 </label>
               </form>
             </div>
 
-            <aside aria-label="Cara pakai" className="rounded-3xl border border-black/10 bg-white/40 p-5 dark:border-white/10 dark:bg-white/[0.03] md:p-6">
-              <h2 className="font-mono text-[11px] uppercase tracking-[0.22em] text-neutral-500 dark:text-neutral-400">
+            <aside aria-label="Cara pakai" className="rounded-2xl border border-[#e2ded2] bg-white p-5 dark:border-[#262b24] dark:bg-[#141714]">
+              <h2 className="font-mono text-[11px] uppercase leading-[16.5px] tracking-[0.16em] opacity-50">
                 Cara pakai
               </h2>
-              <ol className="mt-4 space-y-3">
+              <ol className="mt-3 space-y-3">
                 {[
                   "Salin link dari aplikasi TikTok lewat tombol Bagikan.",
                   "Tempel di kolom kiri. Izin clipboard membuat ini otomatis.",
                   "Tekan Ambil, cek pratinjau, pilih format unduhan.",
                 ].map((step, i) => (
-                  <li key={step} className="flex items-start gap-3 text-sm leading-relaxed">
-                    <span className="mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full bg-lime-500 font-mono text-xs font-bold text-lime-950">
+                  <li key={step} className="flex items-start gap-3 text-sm leading-5 opacity-80">
+                    <span className="mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full bg-lime-500/20 font-mono text-[11px] font-bold text-lime-800 dark:bg-lime-400/10 dark:text-lime-300">
                       {i + 1}
                     </span>
                     <span>{step}</span>
                   </li>
                 ))}
               </ol>
-              <p className="mt-4 rounded-2xl bg-black/[0.04] p-3.5 text-sm leading-relaxed text-neutral-600 dark:bg-white/[0.05] dark:text-neutral-300">
+              <p className="mt-6 rounded-xl bg-black/[0.04] p-3 text-xs leading-[19.5px] opacity-80 dark:bg-white/[0.06]">
                 Live Photo TikTok pada dasarnya adalah pasangan foto plus klip video pendek.
                 KiraaDown menampilkan keduanya bila penyedia mengembalikannya, jadi tidak ada yang
                 hilang.
@@ -897,11 +898,12 @@ export default function DownApp() {
         </section>
 
         {/* Format (selalu tampil) */}
-        <section aria-label="Format unduhan" className="border-t border-black/10 py-8 dark:border-white/10">
-          <div className="grid items-start gap-6 lg:grid-cols-[0.85fr_1.15fr]">
+        </main>
+        <section aria-label="Format unduhan" className="border-t border-black/10 dark:border-white/10">
+          <div className="mx-auto grid w-full max-w-6xl items-start gap-6 px-4 py-10 lg:py-[53px] lg:grid-cols-[0.82fr_minmax(0,1fr)]">
             <div>
-              <h2 className="text-xl font-bold tracking-tight md:text-2xl">Satu link, semua format.</h2>
-              <p className="mt-1.5 max-w-md text-sm leading-relaxed text-neutral-500 dark:text-neutral-400">
+              <h2 className="text-2xl font-bold leading-8 tracking-[-0.6px]">Satu link, semua format.</h2>
+              <p className="mt-1.5 max-w-md text-sm leading-5 opacity-70">
                 Geser daftar format. Semua tombol unduh muncul setelah link berhasil dibaca, jadi
                 kamu tidak perlu menebak.
               </p>
@@ -910,20 +912,21 @@ export default function DownApp() {
               {FORMATS.map((f) => (
                 <div
                   key={f.title}
-                  className="w-[190px] shrink-0 snap-start rounded-2xl border border-black/10 bg-white/40 p-4 dark:border-white/10 dark:bg-white/[0.03]"
+                  className="w-[208px] shrink-0 snap-start rounded-2xl border border-[#e2ded2] bg-white p-4 dark:border-[#262b24] dark:bg-[#141714]"
                 >
-                  <p className="text-sm font-bold tracking-tight">{f.title}</p>
-                  <p className="mt-1 text-xs leading-relaxed text-neutral-500 dark:text-neutral-400">{f.desc}</p>
+                  <p className="text-sm font-bold">{f.title}</p>
+                  <p className="mt-1 text-xs leading-4 opacity-60">{f.desc}</p>
                 </div>
               ))}
             </div>
           </div>
         </section>
+        <main className="mx-auto w-full max-w-6xl flex-1 px-4">
 
         {/* Hasil / pratinjau + unduhan */}
         {result && (
           <section id="hasil" className="scroll-mt-24 py-10" aria-label="Hasil pratinjau">
-            <div className="overflow-hidden rounded-3xl border border-black/10 bg-white/60 dark:border-white/10 dark:bg-white/5">
+            <div className="overflow-hidden rounded-2xl border border-[#e2ded2] bg-white dark:border-[#262b24] dark:bg-[#141714]">
               <div className="grid md:grid-cols-[320px_1fr]">
                 <div className="p-4">
                   {result.type === "video" && result.video.noWatermark ? (
@@ -1166,27 +1169,22 @@ export default function DownApp() {
           </section>
         )}
 
-        <div className="grid items-start gap-10 lg:grid-cols-2">
+        <div className="grid items-start gap-10 pb-[41px] pt-7 lg:grid-cols-[1.22fr_minmax(0,1fr)] lg:gap-8 lg:pb-0">
         {/* Riwayat */}
-        <section id="riwayat" className="scroll-mt-24 py-6" aria-label="Riwayat perangkat">
-          <div className="flex flex-wrap items-end justify-between gap-3">
-            <div>
-              <h2 className="text-2xl font-bold tracking-tight md:text-3xl">Riwayat perangkat</h2>
-              <p className="mt-1 text-sm text-neutral-500 dark:text-neutral-400">
-                Tersimpan di localStorage browser. Maksimal 30 entri. Tanpa database, tanpa akun.
-              </p>
-            </div>
-            <div className="flex gap-2">
+        <section id="riwayat" className="scroll-mt-24" aria-label="Riwayat perangkat">
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="max-w-[180px] shrink-0 text-2xl font-bold leading-8 tracking-[-0.6px] lg:max-w-none">Riwayat perangkat</h2>
+            <div className="flex shrink-0 gap-2">
               <button
                 type="button"
                 onClick={exportHistory}
                 disabled={history.length === 0}
-                className="btn-pill inline-flex items-center gap-1.5 border border-black/15 bg-white/60 px-4 py-2 text-sm font-medium transition hover:bg-black/5 disabled:opacity-40 dark:border-white/20 dark:bg-white/5 dark:hover:bg-white/10"
+                className="btn-pill inline-flex h-[30px] items-center gap-1.5 border border-black/20 px-3.5 text-xs font-semibold leading-4 transition hover:bg-black/5 disabled:opacity-50 dark:border-white/20 dark:hover:bg-white/10"
               >
-                <Download size={15} aria-hidden /> Ekspor
+                <Download size={13} aria-hidden /> Ekspor
               </button>
-              <label className="btn-pill inline-flex cursor-pointer items-center gap-1.5 border border-black/15 bg-white/60 px-4 py-2 text-sm font-medium transition hover:bg-black/5 dark:border-white/20 dark:bg-white/5 dark:hover:bg-white/10">
-                <Upload size={15} aria-hidden /> Impor
+              <label className="btn-pill inline-flex h-[30px] cursor-pointer items-center gap-1.5 border border-black/20 px-3.5 text-xs font-semibold leading-4 transition hover:bg-black/5 dark:border-white/20 dark:hover:bg-white/10">
+                <Upload size={13} aria-hidden /> Impor
                 <input
                   type="file"
                   accept="application/json,.json"
@@ -1199,6 +1197,9 @@ export default function DownApp() {
               </label>
             </div>
           </div>
+          <p className="mt-1.5 text-sm leading-5 opacity-60">
+            Tersimpan di localStorage browser. Maksimal 30 entri. Tanpa database, tanpa akun.
+          </p>
 
           {history.length > 0 && (
             <>
@@ -1229,7 +1230,7 @@ export default function DownApp() {
           )}
 
           {filtered.length === 0 ? (
-            <p className="mt-6 max-w-2xl rounded-2xl border border-dashed border-black/15 px-4 py-8 text-center text-sm text-neutral-500 dark:border-white/15 dark:text-neutral-400">
+            <p className="mt-4 rounded-2xl border border-[#e2ded2] bg-white p-6 text-sm leading-5 opacity-70 dark:border-[#262b24] dark:bg-[#141714]">
               {history.length === 0
                 ? "Belum ada riwayat. Setiap unduhan sukses tercatat di sini dan bisa dibuka ulang dengan satu klik."
                 : "Tidak ada riwayat yang cocok dengan pencarian kamu."}
@@ -1239,7 +1240,7 @@ export default function DownApp() {
               {filtered.map((e) => (
                 <li
                   key={e.url}
-                  className="flex min-w-0 gap-3 overflow-hidden rounded-2xl border border-black/10 bg-white/50 p-3 dark:border-white/10 dark:bg-white/5"
+                  className="flex min-w-0 gap-3 overflow-hidden rounded-2xl border border-[#e2ded2] bg-white p-3 dark:border-[#262b24] dark:bg-[#141714]"
                 >
                   {e.cover ? (
                     // eslint-disable-next-line @next/next/no-img-element
@@ -1306,19 +1307,19 @@ export default function DownApp() {
         </section>
 
         {/* Batas gratis */}
-        <section id="batas" className="scroll-mt-24 py-6" aria-label="Batas paket gratis">
-          <div className="rounded-3xl border border-black/10 bg-white/40 p-5 dark:border-white/10 dark:bg-white/[0.03] md:p-6">
+        <section id="batas" className="scroll-mt-24" aria-label="Batas paket gratis">
+          <div className="rounded-2xl border border-[#e2ded2] bg-white p-5 dark:border-[#262b24] dark:bg-[#141714]">
             <h2 className="text-xl font-bold tracking-tight">Batas paket gratis</h2>
-            <p className="mt-1 text-sm text-neutral-500 dark:text-neutral-400">Jujur soal limit agar tidak kaget.</p>
+            <p className="mt-1 text-xs leading-4 opacity-60">Jujur soal limit agar tidak kaget.</p>
             <dl className="mt-4">
               {LIMITS.map((l) => (
-                <div key={l.name} className="flex items-baseline gap-4 border-t border-black/10 py-2.5 text-sm dark:border-white/10">
-                  <dt className="w-32 shrink-0 font-mono text-[11px] uppercase tracking-wider text-neutral-500 dark:text-neutral-400">{l.name}</dt>
-                  <dd className="min-w-0 flex-1 leading-relaxed">{l.desc}</dd>
+                <div key={l.name} className="flex items-baseline gap-3 border-t border-black/10 py-2.5 dark:border-white/10">
+                  <dt className="w-[130px] shrink-0 pt-0.5 font-mono text-xs uppercase leading-4 tracking-[0.3px] opacity-60">{l.name}</dt>
+                  <dd className="min-w-0 flex-1 text-[13px] leading-[21px]">{l.desc}</dd>
                 </div>
               ))}
             </dl>
-            <p className="mt-3 text-xs leading-relaxed text-neutral-500 dark:text-neutral-400">
+            <p className="mt-3 text-xs leading-[19px] opacity-60">
               Bila TikWM sedang sibuk, app otomatis menampilkan metadata oEmbed plus tombol coba
               lagi. Fitur tanpa watermark bergantung pada penyedia gratis, jadi tidak dijamin 100
               persen setiap saat.
@@ -1328,30 +1329,30 @@ export default function DownApp() {
         </div>
 
         {/* Kontak */}
-        <section id="kontak" className="scroll-mt-24 py-10" aria-label="Kontak">
-          <div className="grid items-start gap-8 lg:grid-cols-2">
-            <div>
-              <h2 className="text-2xl font-bold tracking-tight md:text-3xl">Nemu bug atau punya ide?</h2>
-              <p className="mt-2 max-w-md text-sm leading-relaxed text-neutral-600 dark:text-neutral-300">
+        <section id="kontak" className="scroll-mt-24 pb-12 lg:pt-10" aria-label="Kontak">
+          <div className="grid items-start gap-8 lg:grid-cols-[0.82fr_minmax(0,1fr)] lg:gap-6">
+            <div className="min-w-0">
+              <h2 className="text-2xl font-bold leading-8 tracking-[-0.6px]">Nemu bug atau punya ide?</h2>
+              <p className="mt-2 max-w-md text-sm leading-[22px] opacity-80">
                 KiraaDown dirawat oleh kiraadityaa. Kirim link yang gagal, tangkapan layar, dan pesan
                 error bila ada. Makin lengkap laporanmu, makin cepat diperbaiki.
               </p>
-              <p className="mt-2 font-mono text-[11px] leading-relaxed text-neutral-500 dark:text-neutral-400">
+              <p className="mt-2 font-mono text-[11px] leading-4 opacity-60">
                 WhatsApp aktif di jam wajar WIB. Kanal lain dibalas saat sempat.
               </p>
             </div>
-            <ul className="divide-y divide-black/10 overflow-hidden rounded-3xl border border-black/10 bg-white/40 dark:divide-white/10 dark:border-white/10 dark:bg-white/[0.03]">
+            <ul className="min-w-0 space-y-2">
               {CONTACTS.map((c) => (
                 <li key={c.href}>
-                  <a href={c.href} target="_blank" rel="noreferrer" className="group flex items-center gap-3 px-4 py-3 transition hover:bg-black/[0.03] dark:hover:bg-white/[0.04]">
-                    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-lime-500/15 text-lime-700 dark:text-lime-300">
+                  <a href={c.href} target="_blank" rel="noreferrer" className="group flex items-center gap-3 rounded-xl border border-[#e2ded2] px-3 py-3 transition hover:bg-black/[0.03] dark:border-[#262b24] dark:hover:bg-white/[0.04]">
+                    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[10px] bg-lime-400 text-lime-950">
                       <c.icon size={17} aria-hidden />
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm font-bold">{c.title}</span>
-                      <span className="block truncate text-xs text-neutral-500 dark:text-neutral-400">{c.desc}</span>
+                      <span className="block text-sm font-bold lg:truncate">{c.title}</span>
+                      <span className="block text-xs opacity-60 lg:truncate">{c.desc}</span>
                     </span>
-                    <span className="btn-pill shrink-0 bg-lime-500 px-3.5 py-1.5 text-xs font-bold text-lime-950 transition group-hover:bg-lime-400">Hubungi</span>
+                    <span className="btn-pill shrink-0 bg-neutral-900 px-3.5 py-1.5 text-xs font-bold leading-4 text-white transition group-hover:bg-lime-500 group-hover:text-lime-950 dark:bg-lime-400 dark:text-lime-950 dark:group-hover:bg-lime-300">Hubungi</span>
                   </a>
                 </li>
               ))}
@@ -1360,8 +1361,8 @@ export default function DownApp() {
         </section>
 
         {/* FAQ */}
-        <section id="faq" className="scroll-mt-24 py-10" aria-label="Pertanyaan umum">
-          <h2 className="text-2xl font-bold tracking-tight md:text-3xl">Pertanyaan umum</h2>
+        <section id="faq" className="scroll-mt-24 pb-10" aria-label="Pertanyaan umum">
+          <h2 className="text-2xl font-bold leading-8 tracking-[-0.6px]">Pertanyaan umum</h2>
           <div className="mt-5 border-t border-black/10 dark:border-white/10">
             {FAQS.map((f, i) => {
               const open = openFaq === i;
@@ -1372,14 +1373,14 @@ export default function DownApp() {
                       type="button"
                       aria-expanded={open}
                       onClick={() => setOpenFaq(open ? null : i)}
-                      className="flex w-full items-center justify-between gap-3 py-4 text-left text-[15px] font-medium transition hover:opacity-75"
+                      className="flex w-full items-center justify-between gap-3 py-[18px] text-left text-[15px] font-medium transition hover:opacity-75"
                     >
                       {f.q}
                       <Plus size={17} aria-hidden className={`shrink-0 transition-transform duration-300 ${open ? "rotate-45" : ""}`} />
                     </button>
                   </h3>
                   {open && (
-                    <p className="max-w-3xl pb-5 text-sm leading-relaxed text-neutral-600 dark:text-neutral-300">{f.a}</p>
+                    <p className="max-w-3xl pb-5 text-sm leading-[22px] opacity-80">{f.a}</p>
                   )}
                 </div>
               );
@@ -1414,7 +1415,7 @@ function DownloadCard({
   onClick: () => void;
 }) {
   return (
-    <div className="w-[220px] shrink-0 snap-start rounded-2xl border border-black/10 bg-white/60 p-4 dark:border-white/10 dark:bg-white/5">
+    <div className="w-[208px] shrink-0 snap-start rounded-2xl border border-[#e2ded2] bg-white p-4 dark:border-[#262b24] dark:bg-[#141714]">
       <span className="grid h-10 w-10 place-items-center rounded-xl bg-lime-500/20 text-lime-700 dark:text-lime-300">
         {icon}
       </span>
