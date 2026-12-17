@@ -23,6 +23,11 @@ body {
   overflow-x: clip;
 }
 
+a,
+button {
+  cursor: pointer;
+}
+
 .btn-pill {
   border-radius: 9999px;
   transition: transform 0.15s ease, background-color 0.15s ease, opacity 0.15s ease;
@@ -50,12 +55,24 @@ body {
 .splash-rise-2 { animation-delay: 0.16s; }
 .splash-bar { animation: splash-bar 0.9s ease-in-out both; }
 
-/* Menu mobile: panel meluncur + stagger (v1.3.0) */
+/* Menu mobile: panel meluncur + backdrop fade + stagger (v1.3.0) */
 @keyframes menu-in {
-  from { transform: translateY(-8px); opacity: 0; }
+  from { transform: translateY(-10px); opacity: 0; }
   to { transform: translateY(0); opacity: 1; }
 }
-.menu-item-in { animation: menu-in 0.28s ease both; }
+.menu-item-in { animation: menu-in 0.42s cubic-bezier(0.16, 1, 0.3, 1) both; }
+
+@keyframes menu-backdrop-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.menu-backdrop-in { animation: menu-backdrop-in 0.35s ease both; }
+
+@keyframes menu-panel-in {
+  from { transform: translateY(-10px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+.menu-panel-in { animation: menu-panel-in 0.45s cubic-bezier(0.16, 1, 0.3, 1) both; }
 
 /* Horizontal scroll untuk daftar format */
 .no-scrollbar {
@@ -67,7 +84,7 @@ body {
 
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
-  .splash-pop, .splash-rise, .splash-bar, .menu-item-in {
+  .splash-pop, .splash-rise, .splash-bar, .menu-item-in, .menu-backdrop-in, .menu-panel-in {
     animation: none !important;
   }
   *, *::before, *::after {
@@ -112,12 +129,20 @@ body {
   }
 }
 
-/* Checkbox HD ala asli: kotak transparan + centang lime saat aktif */
-.cbx:checked {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none'%3E%3Cpath d='M3.5 8.5l3 3 6-6.5' stroke='%231a2e05' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
-  background-size: 12px;
-  background-position: center;
-  background-repeat: no-repeat;
+/* Footer enhancements - solid colors only */
+@keyframes footer-fade-in {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes footer-slide-up {
+  from { opacity: 0; transform: translateY(16px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.footer-animate-in { animation: footer-fade-in 0.6s cubic-bezier(0.16, 1, 0.3, 1) both; }
+.footer-item-in { animation: footer-slide-up 0.5s cubic-bezier(0.16, 1, 0.3, 1) both; }
+
+@media (prefers-reduced-motion: reduce) {
+  .footer-animate-in, .footer-item-in { animation: none !important; }
 }
 
 /* Animasi masuk panel pratinjau + baris unduhannya */

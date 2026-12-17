@@ -9,7 +9,6 @@ import {
   Clock,
   ClipboardPaste,
   Copy,
-  FlaskConical,
   Download,
   FileVideo,
   Flag,
@@ -72,13 +71,13 @@ const FORMATS = [
 ];
 
 const LIMITS = [
-  { name: "TikWM API", desc: "1 req/detik, tanpa kunci, tanpa kartu kredit" },
-  { name: "Worker cadangan", desc: "Instance publik gratis, dipakai bila TikWM sibuk" },
-  { name: "TikTok oEmbed", desc: "Metadata dasar, nyaris tanpa limit" },
-  { name: "Rate limit app", desc: "12 resolve per menit per IP" },
-  { name: "Vercel Hobby", desc: "100 GB bandwidth, fungsi maks 60 dtk" },
-  { name: "Proxy file", desc: "Maks 120 MB per file, tanpa simpan permanen" },
-  { name: "Riwayat", desc: "30 entri di localStorage" },
+  { name: "TikWM API", lead: "1 permintaan per detik", rest: ", tanpa kunci dan tanpa kartu kredit" },
+  { name: "Worker cadangan", lead: "Server publik gratis", rest: " dipakai bila TikWM sibuk" },
+  { name: "TikTok oEmbed", lead: "Info dasar video", rest: ", nyaris tanpa batas jumlah" },
+  { name: "Rate limit app", lead: "10 kali per menit per alamat IP", rest: "" },
+  { name: "Vercel Hobby", lead: "100 GB bandwidth, fungsi maks 60 detik", rest: "" },
+  { name: "Proxy file", lead: "Maks 120 MB per file", rest: ", tanpa simpan permanen" },
+  { name: "Riwayat", lead: "30 entri", rest: " tersimpan di browser kamu" },
 ];
 
 const FAQS = [
@@ -112,24 +111,28 @@ const CONTACTS = [
   {
     href: "https://github.com/kiraadityaa",
     title: "GitHub @kiraadityaa",
+    label: "GitHub",
     desc: "Buka issue untuk bug atau usulan fitur.",
     icon: Github,
   },
   {
     href: "https://wa.me/6281553362795?text=Halo%20KiraaDown%2C%20saya%20menemukan%20bug%20di%20aplikasi.",
     title: "WhatsApp +62 815-5336-2795",
+    label: "WhatsApp",
     desc: "Chat langsung untuk bug mendesak.",
     icon: MessageCircle,
   },
   {
     href: "https://instagram.com/aaaditz_",
     title: "Instagram @aaaditz_",
-    desc: "DM terbuka untuk saran santai.",
+    label: "Instagram",
     icon: Instagram,
+    desc: "DM terbuka untuk saran santai.",
   },
   {
     href: "https://www.tiktok.com/@kiraadityaa",
     title: "TikTok @kiraadityaa",
+    label: "TikTok",
     desc: "Komentar atau pesan di akun kreator.",
     icon: Music2,
   },
@@ -868,12 +871,12 @@ export default function DownApp() {
             <div
               aria-hidden
               onClick={() => setMenuOpen(false)}
-              className="fixed inset-0 top-16 z-40 bg-black/25 backdrop-blur-[2px] lg:hidden"
+              className="menu-backdrop-in fixed inset-0 top-16 z-40 bg-black/25 backdrop-blur-[2px] lg:hidden"
             />
             <nav
               id="mobile-nav-drawer"
               aria-label="Menu mobile"
-              className="relative z-50 border-t border-black/10 bg-[#f2f0e8]/95 px-4 pb-4 pt-2 backdrop-blur-md dark:border-white/10 dark:bg-[#0d0f0c]/95 lg:hidden"
+              className="menu-panel-in relative z-50 border-t border-black/10 bg-[#f2f0e8]/95 px-4 pb-4 pt-2 backdrop-blur-md dark:border-white/10 dark:bg-[#0d0f0c]/95 lg:hidden"
             >
               <ul className="space-y-1">
                 {NAV.map((n, i) => {
@@ -911,30 +914,33 @@ export default function DownApp() {
           <div
             role="note"
             aria-label="Informasi versi beta"
-            className="mt-5 flex w-fit max-w-full items-center gap-3 rounded-2xl border border-black/10 bg-white p-3.5 shadow-sm sm:px-4 dark:border-white/10 dark:bg-[#141714]"
+            className="mt-4 flex w-fit max-w-full items-center gap-2.5 rounded-full border border-black/10 bg-white py-1.5 pl-4 pr-1.5 dark:border-white/10 dark:bg-[#141714]"
           >
-            <span
-              aria-hidden
-              className="grid h-9 w-9 shrink-0 place-items-center rounded-[11px] bg-lime-500 text-lime-950"
-            >
-              <FlaskConical size={18} strokeWidth={2.2} />
-            </span>
-            <p className="min-w-0 text-xs leading-[18px] text-neutral-600 dark:text-neutral-400">
-              <strong className="text-[13px] font-bold text-neutral-900 dark:text-neutral-100">
-                Masih dalam pengembangan
-              </strong>{" "}
-              <span className="font-mono text-[10px] font-bold uppercase tracking-[0.12em] text-lime-800 dark:text-lime-400">
-                Beta
-              </span>
-              <span className="mt-0.5 block">
-                Mohon maaf jika tampilan atau fitur sewaktu-waktu berubah.
-              </span>
+            <p className="min-w-0 text-[13px] leading-5 text-neutral-600 dark:text-neutral-400">
+              <span className="font-mono text-[11px] font-bold uppercase tracking-[0.12em] text-lime-700 dark:text-lime-400">
+                Beta · Rp0
+              </span>{" "}
+              Masih dikembangkan, tampilan bisa berubah.{" "}
+              <a
+                href="/perkembangan"
+                className="font-semibold text-neutral-900 underline decoration-lime-600/60 underline-offset-2 transition hover:text-lime-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lime-500 dark:text-neutral-100 dark:decoration-lime-400/50 dark:hover:text-lime-300"
+              >
+                Catatan rilis
+              </a>{" "}
+              ·{" "}
+              <a
+                href="#kontak"
+                className="font-semibold text-neutral-900 underline decoration-lime-600/60 underline-offset-2 transition hover:text-lime-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lime-500 dark:text-neutral-100 dark:decoration-lime-400/50 dark:hover:text-lime-300"
+              >
+                Lapor bug
+              </a>
+              .
             </p>
             <button
               type="button"
               onClick={() => setBetaNoticeOpen(false)}
               aria-label="Tutup notifikasi beta"
-              className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-neutral-500 transition hover:bg-black/5 hover:text-neutral-900 dark:text-neutral-400 dark:hover:bg-white/10 dark:hover:text-neutral-100"
+              className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-neutral-500 transition hover:bg-black/5 hover:text-neutral-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lime-500 dark:text-neutral-400 dark:hover:bg-white/10 dark:hover:text-neutral-100"
             >
               <X size={16} aria-hidden />
             </button>
@@ -942,18 +948,27 @@ export default function DownApp() {
         )}
 
         {/* Hero / Unduh */}
-        <section id="unduh" className="scroll-mt-24 pb-8 pt-[41px] md:pt-[57px]">
-          <div className="grid items-start gap-10 lg:grid-cols-[1.355fr_minmax(0,1fr)] lg:gap-8">
-            <div>
-              <h1 className="text-4xl font-bold leading-[1.02] tracking-[-1.8px] md:text-[60px] md:leading-[61px] md:tracking-[-3px]">
+        <section id="unduh" className="scroll-mt-24 pb-8 pt-8 md:pt-11">
+          <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] lg:gap-8">
+            <div className="min-w-0">
+              <h1 className="text-balance text-[clamp(2.35rem,9vw,3.75rem)] font-bold leading-[1.04] tracking-[-1.6px] md:tracking-[-2.4px]">
                 Tempel link, <em className="font-semibold">pratinjau,</em> unduh.
               </h1>
-              <p className="mt-4 max-w-[552px] text-base leading-[26px] text-[#101210]/70 dark:text-[#eef2e4]/75">
-                Video tanpa watermark, slideshow foto, dan audio MP3. Riwayat hanya tersimpan di
-                perangkat kamu. Tidak ada akun, tidak ada biaya.
+              <p className="mt-4 max-w-[560px] text-base leading-[26px] text-[#101210]/70 dark:text-[#eef2e4]/75">
+                Video tanpa watermark, slideshow foto, dan audio MP3 dalam satu tempat.
+              </p>
+              <p className="mt-2.5 flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-[11px] leading-4 text-neutral-600 dark:text-neutral-400">
+                <span className="inline-flex items-center gap-1.5">
+                  <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-lime-500" />
+                  Tanpa akun
+                </span>
+                <span aria-hidden className="opacity-40">·</span>
+                <span>Riwayat hanya di perangkatmu</span>
+                <span aria-hidden className="opacity-40">·</span>
+                <span>Rp0</span>
               </p>
 
-              <form onSubmit={onSubmit} className="mt-6">
+              <form onSubmit={onSubmit} className="mt-6 max-w-[640px]">
                 <label htmlFor="tiktok-url" className="sr-only">
                   Link TikTok
                 </label>
@@ -966,25 +981,25 @@ export default function DownApp() {
                       type="url"
                       inputMode="url"
                       autoComplete="off"
-                      placeholder="https://www.tiktok.com/@user/video/…"
+                      placeholder="Tempel link TikTok di sini…"
                       value={url}
                       onChange={(e) => setUrl(e.target.value)}
                       onFocus={() => void tryClipboard(false)}
-                      className="h-[53px] w-full rounded-[12px] border border-black/15 bg-white py-[14px] pl-10 pr-4 text-[15px] leading-[22.5px] outline-none transition placeholder:text-[#101210]/40 focus:border-lime-600 focus:ring-2 focus:ring-lime-500/40 dark:border-white/15 dark:bg-[#141714] dark:text-[#eef2e4] dark:placeholder:text-[#eef2e4]/40 dark:focus:border-lime-400"
+                      className="h-[52px] w-full rounded-[14px] border border-black/15 bg-white py-[14px] pl-10 pr-4 text-base leading-[22.5px] shadow-sm outline-none transition placeholder:text-[#101210]/40 focus:border-lime-600 focus:ring-2 focus:ring-lime-500/40 sm:text-[15px] dark:border-white/15 dark:bg-[#141714] dark:text-[#eef2e4] dark:placeholder:text-[#eef2e4]/40 dark:focus:border-lime-400"
                     />
                   </div>
-                  <div className="flex shrink-0 gap-2">
+                  <div className="contents">
                     <button
                       type="button"
                       onClick={() => void tryClipboard(true)}
-                      className="btn-pill inline-flex h-[46px] lg:h-[53px] items-center gap-1.5 border border-black/20 bg-transparent px-4 text-sm font-semibold leading-5 transition hover:bg-black/5 dark:border-white/20 dark:hover:bg-white/10"
+                      className="btn-pill inline-flex h-12 items-center justify-center gap-1.5 border border-black/20 bg-transparent px-4 text-sm font-semibold leading-5 transition hover:bg-black/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lime-500 sm:h-[52px] sm:shrink-0 dark:border-white/20 dark:hover:bg-white/10"
                     >
                       <ClipboardPaste size={15} aria-hidden /> Tempel
                     </button>
                     <button
                       type="submit"
                       disabled={loading}
-                      className="btn-pill inline-flex h-[46px] lg:h-[53px] items-center justify-center gap-1.5 bg-lime-500 px-6 text-sm font-bold leading-5 text-lime-950 transition hover:bg-lime-400 disabled:cursor-not-allowed disabled:opacity-50"
+                      className="btn-pill inline-flex h-12 items-center justify-center gap-1.5 bg-lime-500 px-6 text-sm font-bold leading-5 text-lime-950 shadow-sm transition hover:bg-lime-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lime-600 disabled:cursor-not-allowed disabled:opacity-50 sm:h-[52px] sm:shrink-0 dark:focus-visible:outline-lime-400"
                     >
                       {loading ? (
                         <>
@@ -998,19 +1013,50 @@ export default function DownApp() {
                     </button>
                   </div>
                 </div>
-                <p className="mt-[7px] text-xs leading-4 text-[#101210]/60 dark:text-[#eef2e4]/60">
-                  Mendukung tiktok.com, vm.tiktok.com, vt.tiktok.com, dan m.tiktok.com. Salin link lewat
-                  tombol Bagikan di aplikasi TikTok.
-                </p>
-                <label className="mt-3 flex w-fit cursor-pointer items-center gap-2 text-sm">
-                  <input
-                    type="checkbox"
-                    checked={hd}
-                    onChange={(e) => setHd(e.target.checked)}
-                    className="cbx h-4 w-4 shrink-0 appearance-none rounded-[4px] border border-black/30 bg-transparent transition checked:border-lime-500 checked:bg-lime-500 dark:border-white/30"
-                  />
-                  Minta kualitas HD bila tersedia
-                </label>
+                <div className="mt-3 flex flex-col gap-2 sm:mt-3.5 sm:flex-row sm:items-center sm:gap-4">
+                  <label
+                    className={`flex w-full cursor-pointer items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 transition focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-lime-500 sm:w-auto sm:justify-start sm:gap-2.5 ${
+                      hd
+                        ? "border-lime-600/40 bg-lime-500/15 dark:border-lime-400/35 dark:bg-lime-400/15"
+                        : "border-black/15 bg-white/70 hover:bg-white dark:border-white/15 dark:bg-white/[0.04] dark:hover:bg-white/[0.08]"
+                    }`}
+                  >
+                    <span
+                      className={`text-[13px] font-medium leading-5 ${
+                        hd ? "text-lime-900 dark:text-lime-100" : "text-neutral-700 dark:text-neutral-200"
+                      }`}
+                    >
+                      Minta HD bila tersedia
+                    </span>
+                    <input
+                      type="checkbox"
+                      role="switch"
+                      checked={hd}
+                      onChange={(e) => setHd(e.target.checked)}
+                      className="peer sr-only"
+                    />
+                    <span
+                      aria-hidden
+                      className="relative h-6 w-11 shrink-0 rounded-full bg-neutral-300 transition peer-checked:bg-lime-500 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-lime-600 dark:bg-neutral-700 dark:peer-checked:bg-lime-400 dark:peer-focus-visible:outline-lime-300"
+                    >
+                      <span className="absolute left-0.5 top-0.5 h-5 w-5 rounded-full bg-white shadow-sm transition-transform [input:checked~span>span]:translate-x-5" />
+                    </span>
+                  </label>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-xs leading-4 text-[#101210]/65 dark:text-[#eef2e4]/65">
+                      Salin link lewat tombol Bagikan di TikTok.
+                    </p>
+                    <p className="mt-1 grid grid-cols-2 gap-x-3 gap-y-0.5 font-mono text-[11px] leading-4 text-neutral-500 sm:hidden dark:text-neutral-400">
+                      <span>tiktok.com</span>
+                      <span>vm.tiktok.com</span>
+                      <span>vt.tiktok.com</span>
+                      <span>m.tiktok.com</span>
+                    </p>
+                    <p className="mt-1 hidden font-mono text-[11px] leading-4 text-neutral-500 sm:block dark:text-neutral-400">
+                      tiktok.com · vm.tiktok.com · vt.tiktok.com · m.tiktok.com
+                    </p>
+                  </div>
+                </div>
               </form>
             </div>
 
@@ -1049,14 +1095,14 @@ export default function DownApp() {
                 </div>
               </aside>
             ) : (
-              <aside aria-label="Cara pakai" className="min-w-0">
+              <aside aria-label="Cara pakai" className="min-w-0 rounded-2xl border border-dashed border-[#d8d3c4] bg-white/60 p-5 dark:border-[#262b24] dark:bg-[#141714]/60">
                 <p className="font-mono text-[11px] uppercase leading-4 tracking-[0.18em] text-neutral-500 dark:text-neutral-400">
                   Cara pakai
                 </p>
-                <h2 className="mt-2 text-xl font-bold leading-6 tracking-tight">
+                <h2 className="mt-2 text-xl font-bold leading-6 tracking-tight [text-wrap:balance]">
                   Tiga langkah, langsung beres.
                 </h2>
-                <ol className="relative mt-4 space-y-4">
+                <ol className="relative mt-4 space-y-3.5">
                   <span
                     aria-hidden
                     className="absolute bottom-3 left-[15px] top-3 w-px bg-black/10 dark:bg-white/10"
@@ -1070,24 +1116,23 @@ export default function DownApp() {
                       <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-lime-500 font-mono text-xs font-bold text-lime-950">
                         {i + 1}
                       </span>
-                      <span className="min-w-0 pt-1 text-sm leading-5 text-neutral-700 dark:text-neutral-300">
+                      <span className="min-w-0 flex-1 pt-1 text-sm leading-5 text-neutral-700 [text-wrap:pretty] dark:text-neutral-300">
                         {step}
                       </span>
                     </li>
                   ))}
                 </ol>
-                <div className="mt-5 flex gap-2.5 rounded-xl border border-lime-600/25 bg-lime-500/10 p-3 dark:border-lime-400/25 dark:bg-lime-400/10">
+                <div className="mt-5 flex gap-2.5 border-t border-black/10 pt-4 dark:border-white/10">
                   <Info
                     size={16}
                     className="mt-0.5 shrink-0 text-lime-700 dark:text-lime-400"
                     aria-hidden
                   />
-                  <p className="min-w-0 text-xs leading-[19px] text-lime-900/80 dark:text-lime-100/80">
-                    <strong className="font-semibold text-lime-950 dark:text-lime-50">
+                  <p className="min-w-0 flex-1 text-xs leading-[19px] text-neutral-600 [text-wrap:pretty] dark:text-neutral-400">
+                    <strong className="font-semibold text-neutral-900 dark:text-neutral-100">
                       Live Photo:
                     </strong>{" "}
-                    foto plus klip gerak ditampilkan keduanya bila penyedia mengembalikannya,
-                    jadi tidak ada yang hilang.
+                    foto dan klip geraknya ditampilkan keduanya bila tersedia, jadi tidak ada yang hilang.
                   </p>
                 </div>
               </aside>
@@ -1545,13 +1590,19 @@ export default function DownApp() {
         {/* Batas gratis */}
         <section id="batas" className="scroll-mt-24" aria-label="Batas paket gratis">
           <div className="rounded-2xl border border-[#e2ded2] bg-white p-5 dark:border-[#262b24] dark:bg-[#141714]">
-            <h2 className="text-xl font-bold tracking-tight">Batas paket gratis</h2>
-            <p className="mt-1 text-xs leading-4 opacity-60">Jujur soal limit agar tidak kaget.</p>
+            <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+              <h2 className="text-2xl font-bold leading-8 tracking-[-0.6px]">Batas paket gratis</h2>
+              <span className="font-mono text-[11px] leading-4 text-lime-700 dark:text-lime-400">Rp0 · tanpa daftar</span>
+            </div>
+            <p className="mt-1.5 text-sm leading-5 opacity-60">Jujur soal limit agar tidak kaget.</p>
             <dl className="mt-4">
               {LIMITS.map((l) => (
-                <div key={l.name} className="flex items-baseline gap-3 border-t border-black/10 py-2.5 dark:border-white/10">
-                  <dt className="w-[130px] shrink-0 pt-0.5 font-mono text-xs uppercase leading-4 tracking-[0.3px] opacity-60">{l.name}</dt>
-                  <dd className="min-w-0 flex-1 text-[13px] leading-[21px]">{l.desc}</dd>
+                <div key={l.name} className="flex flex-col gap-0.5 border-t border-black/10 py-2.5 sm:flex-row sm:items-baseline sm:gap-3 dark:border-white/10">
+                  <dt className="shrink-0 font-mono text-xs font-semibold uppercase leading-4 tracking-[0.3px] text-neutral-600 sm:w-[150px] sm:pt-0.5 dark:text-neutral-300">{l.name}</dt>
+                  <dd className="min-w-0 flex-1 text-[13px] leading-[21px] [text-wrap:pretty]">
+                    <strong className="font-semibold">{l.lead}</strong>
+                    {l.rest}
+                  </dd>
                 </div>
               ))}
             </dl>
@@ -1663,86 +1714,112 @@ export default function DownApp() {
         </section>
       </main>
 
-      <footer className="border-t border-black/10 dark:border-white/10">
-        <div className="mx-auto max-w-6xl px-4">
-          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 py-5">
-            <div className="flex min-w-0 items-center gap-3">
-              <a href="#unduh" aria-label="KiraaDown ke atas" className="flex min-w-0 items-center gap-2.5">
-                <span className="grid h-9 w-9 shrink-0 -rotate-3 place-items-center rounded-[12px] bg-lime-500 font-mono text-lg font-bold text-lime-950">
+      <footer className="footer-animate-in bg-[#11140f] text-[#f4f5ef] dark:bg-[#080a08]">
+        <div className="mx-auto max-w-6xl px-4 py-8 sm:py-10">
+          <div className="grid gap-9 lg:grid-cols-[minmax(0,1.25fr)_minmax(17rem,0.75fr)] lg:gap-16">
+            <div>
+              <a
+                href="#unduh"
+                aria-label="KiraaDown ke bagian unduh"
+                className="group inline-flex items-center gap-3 rounded-[14px] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-lime-400"
+              >
+                <span className="grid h-12 w-12 shrink-0 -rotate-3 place-items-center rounded-[14px] bg-lime-500 font-mono text-xl font-bold text-lime-950 transition group-hover:-translate-y-0.5 group-hover:rotate-0">
                   K
                 </span>
-                <span className="truncate font-bold tracking-tight">KiraaDown</span>
+                <span>
+                  <span className="block text-xl font-bold tracking-tight">KiraaDown</span>
+                  <span className="mt-0.5 block text-xs text-[#aeb3a6]">Unduh TikTok tanpa ribet</span>
+                </span>
               </a>
-              <span className="hidden h-4 w-px bg-black/15 sm:block dark:bg-white/15" aria-hidden />
-              <span className="inline-flex items-center gap-1.5 whitespace-nowrap font-mono text-[11px] text-neutral-500 dark:text-neutral-400">
+
+              <p className="mt-5 max-w-xl text-sm leading-6 text-[#c3c7bc] sm:text-[15px]">
+                Tempel link, pratinjau, lalu unduh video, foto, atau audio. Gratis, tanpa akun, dan
+                riwayat hanya tersimpan di perangkat kamu.
+              </p>
+
+              <div className="mt-5 inline-flex min-h-9 items-center gap-2 rounded-full border border-white/15 bg-white/[0.06] px-3.5 py-2">
                 <span
-                  className={`inline-block h-1.5 w-1.5 animate-pulse rounded-full ${
-                    apiOk === null
-                      ? "bg-neutral-400"
-                      : apiOk
-                        ? "bg-emerald-500"
-                        : "bg-red-500"
+                  aria-hidden
+                  className={`h-2 w-2 shrink-0 rounded-full ${
+                    apiOk === null ? "bg-[#aeb3a6]" : apiOk ? "bg-lime-400" : "bg-red-400"
                   }`}
                 />
-                {apiOk === null ? "Menghubungi server" : apiOk ? "Server aktif" : "Server bermasalah"}
-              </span>
+                <span className="font-mono text-[11px] text-[#d9ddd2]">
+                  {apiOk === null ? "Menghubungi server" : apiOk ? "Server aktif · Rp0" : "Server bermasalah"}
+                </span>
+              </div>
             </div>
-            <p className="text-xs leading-5 text-neutral-500 dark:text-neutral-400">
-              Gunakan dengan bijak. Hormati kreator dan hak cipta.
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 border-t border-black/10 py-4 dark:border-white/10">
-            <nav aria-label="Navigasi footer" className="flex flex-wrap items-center gap-x-1 gap-y-1">
-              {NAV.map((n) => (
-                <a
-                  key={n.href + n.label}
-                  href={n.href}
-                  className="rounded-full px-2.5 py-1 text-xs font-medium text-neutral-600 transition hover:bg-black/5 hover:text-neutral-900 dark:text-neutral-400 dark:hover:bg-white/10 dark:hover:text-neutral-100"
-                >
-                  {n.label}
-                </a>
-              ))}
-            </nav>
-            <ul className="flex shrink-0 items-center gap-2">
-              {CONTACTS.map((c) => {
-                const Icon = c.icon;
-                return (
-                  <li key={c.href}>
+
+            <nav aria-label="Navigasi footer" className="lg:border-l lg:border-white/10 lg:pl-10">
+              <h2 className="text-xs font-semibold text-[#aeb3a6]">Jelajahi</h2>
+              <ul className="mt-2 grid grid-cols-2 gap-x-6 gap-y-1">
+                {NAV.map((n) => (
+                  <li key={n.href + n.label}>
                     <a
-                      href={c.href}
-                      target="_blank"
-                      rel="noreferrer"
-                      aria-label={c.title}
-                      title={c.title}
-                      className="grid h-9 w-9 place-items-center rounded-full border border-black/10 bg-white text-neutral-600 transition hover:border-lime-600/40 hover:text-lime-700 dark:border-white/10 dark:bg-[#141714] dark:text-neutral-300 dark:hover:border-lime-400/40 dark:hover:text-lime-400"
+                      href={n.href}
+                      className="flex min-h-11 items-center border-b border-white/10 text-sm font-medium text-[#e7e9e2] transition hover:border-lime-400 hover:text-lime-300 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-lime-400"
                     >
-                      <Icon size={16} aria-hidden />
+                      {n.label}
                     </a>
                   </li>
-                );
-              })}
-              <li>
-                <button
-                  type="button"
-                  onClick={() =>
-                    window.scrollTo({
-                      top: 0,
-                      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
-                        ? "auto"
-                        : "smooth",
-                    })
-                  }
-                  aria-label="Kembali ke atas"
-                  title="Kembali ke atas"
-                  className="grid h-9 w-9 place-items-center rounded-full bg-lime-500 text-lime-950 transition hover:bg-lime-400"
-                >
-                  <ArrowUp size={16} aria-hidden />
-                </button>
-              </li>
-            </ul>
+                ))}
+              </ul>
+            </nav>
+          </div>
+
+          <div className="mt-9 border-t border-white/10 pt-6">
+            <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
+              <div>
+                <h2 className="text-xs font-semibold text-[#aeb3a6]">Ada bug atau ide?</h2>
+                <p className="mt-1 text-sm text-[#d9ddd2]">Pilih kanal yang paling nyaman. Semua pesan dibaca.</p>
+              </div>
+              <ul className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:max-w-[38rem] lg:flex-1">
+                {CONTACTS.map((c) => {
+                  const Icon = c.icon;
+                  return (
+                    <li key={c.href}>
+                      <a
+                        href={c.href}
+                        target="_blank"
+                        rel="noreferrer"
+                        aria-label={c.title}
+                        title={c.title}
+                        className="group flex min-h-12 items-center gap-2.5 rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2 text-xs font-semibold text-[#e7e9e2] transition hover:border-lime-400/50 hover:bg-lime-400/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lime-400"
+                      >
+                        <Icon size={16} aria-hidden className="shrink-0 text-lime-300" />
+                        <span className="min-w-0 truncate">{c.label}</span>
+                      </a>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          </div>
+
+          <div className="mt-7 flex flex-col-reverse items-start justify-between gap-4 border-t border-white/10 pt-5 sm:flex-row sm:items-center">
+            <p className="text-xs leading-5 text-[#aeb3a6]">
+              © {new Date().getFullYear()} KiraaDown · Gunakan dengan bijak, hormati kreator.
+            </p>
+            <button
+              type="button"
+              onClick={() =>
+                window.scrollTo({
+                  top: 0,
+                  behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
+                    ? "auto"
+                    : "smooth",
+                })
+              }
+              aria-label="Kembali ke atas"
+              title="Kembali ke atas"
+              className="btn-pill grid h-11 w-11 place-items-center rounded-xl bg-lime-500 text-lime-950 transition hover:bg-lime-400 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-lime-300"
+            >
+              <ArrowUp size={16} aria-hidden />
+            </button>
           </div>
         </div>
       </footer>
+
     </div>
   );
 }
